@@ -249,7 +249,7 @@ function complexPopup(c) {
 function auctionPopup(a) {
   const [rl] = riskInfo(a.riskScore);
   return `<b>${esc(a.building || a.type)}</b> <span style="color:#888">${esc(a.type)}</span><br>
-    <span style="color:#888">${esc(a.court)} ${esc(a.case)}</span><br>
+    사건번호 <b>${esc(a.court)} ${esc(a.case)}</b><br>
     감정가 ${won(a.appraisal)} → 최저가 <b>${won(a.minPrice)}</b> (${pct(a.rate)}, 유찰 ${a.fails}회)<br>
     매각기일 ${ymd(a.saleDate)}<br>
     ${a.market ? `시세 ${won(a.market)} · 예상 수익률 <b>${pct(a.roi)}</b><br>` : ""}
@@ -257,6 +257,15 @@ function auctionPopup(a) {
     <button onclick="toCalc('${esc(a.case + a.itemNo)}')">계산기로 보내기</button>`;
 }
 
+// 사건번호를 복사해 두고 사이트를 열어 줌 → 사이트 검색창에 붙여넣기만 하면 됨
+window.openWithCase = (caseNo, url) => {
+  const go = () => window.open(url, "_blank");
+  const toast = () => { const t = document.createElement("div");
+    t.textContent = `사건번호 ${caseNo} 복사됨 · 검색창에 붙여넣으세요`;
+    t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#3d8bfd;color:#fff;padding:10px 14px;border-radius:10px;z-index:3000;font-size:14px";
+    document.body.appendChild(t); setTimeout(() => t.remove(), 2500); };
+  try { navigator.clipboard.writeText(caseNo).then(() => { toast(); setTimeout(go, 600); }, go); } catch (e) { go(); }
+};
 window.useMarket = (v) => { $("market").value = v; calc(); showTab("calc"); };
 $("region").onchange = () => { renderMap(); renderDongs(); };
 $("search").oninput = () => { clearTimeout(window._t); window._t = setTimeout(renderMap, 250); };
@@ -284,7 +293,8 @@ function renderAuctions() {
     const k = esc(a.case + a.itemNo);
     return `<div class="item">
       <span class="tag">${esc(a.type)}</span> <b>${esc(a.building || a.address)}</b><br>
-      <span class="muted">${esc(a.region)} ${esc(a.dong)} · ${esc(a.court)} ${esc(a.case)}${a.area ? " · " + a.area + "㎡" : ""}</span><br>
+      <span class="muted">${esc(a.region)} ${esc(a.dong)}${a.area ? " · " + a.area + "㎡" : ""}</span><br>
+      사건번호 <b style="color:#c4a5ff">${esc(a.court)} ${esc(a.case)}</b>${a.itemNo && a.itemNo !== "1" ? ` <span class="muted">(물건 ${esc(a.itemNo)})</span>` : ""}<br>
       감정가 ${won(a.appraisal)} → 최저가 <b>${won(a.minPrice)}</b> <span class="muted">(${pct(a.rate)}, 유찰 ${a.fails}회)</span><br>
       매각기일 <b>${ymd(a.saleDate)}</b><br>
       ${a.fails >= 5 ? `<span class="tag red">⚠ 유찰 ${a.fails}회: 수익률이 비정상적으로 높게 나올 수 있음, 인수 권리 꼭 확인</span><br>` : ""}
@@ -294,7 +304,11 @@ function renderAuctions() {
       ${a.note ? `<div class="muted" style="margin-top:4px">비고: ${esc(a.note)}</div>` : ""}
       <div class="btns">
         <button class="act" onclick="toCalc('${k}')">계산기로</button>
-        <button class="act sub" onclick="toMap('${k}')">지도에서 보기</button>
+        <button class="act sub" onclick="toMap('${k}')">지도</button>
+      </div>
+      <div class="btns">
+        <button class="act sub" onclick="openWithCase('${esc(a.case)}', 'https://www.courtauction.go.kr')">법원경매 (명세서)</button>
+        <button class="act sub" onclick="openWithCase('${esc(a.case)}', 'https://www.tankauction.com')">탱크옥션 (등기부)</button>
       </div></div>`;
   }).join("") : `<div class="muted">${auctions.length ? "조건에 맞는 물건이 없습니다." : "경매 물건 데이터가 아직 없습니다. 다음 자동 업데이트를 기다려 주세요."}</div>`;
 }
