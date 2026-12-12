@@ -208,6 +208,7 @@
     <div class="result" id="rentResult" style="margin-top:8px"></div>
   </div>
   <div class="card"><h3>결과</h3><div class="result" id="calcResult"></div></div>
+  <div class="card"><h3>언제 팔면 얼마? (세후, 시세 그대로 가정)</h3><div id="holdTable"></div></div>
   <div class="card"><h3>일반 매매 vs 경매 비교</h3><div id="compare"></div></div>
   <div class="card">
     <h3>리스크 점검 (매각물건명세서·등기부 보고 체크)</h3>
@@ -269,10 +270,19 @@ function model(a, bid) {
   const gross = a.market * 0.995 - (bid + costs + interest);
   r.gross = gross; r.net = gross > 0 ? gross * (1 - (resid ? 0.77 : 0.55)) : gross;
   r.roe = cash > 0 ? r.net / cash : NaN;
+  r.holds = holdTable(a.market * 0.995, bid + costs, loan, 0.045, resid);
   const buyTotal = a.market * (1 + tr + 0.005 + 0.005);
   r.save = (buyTotal - (bid + costs)) / buyTotal;
   Object.assign(r, rentModel(bid + costs, loan, a.jeonse, a.wolDep, a.wolRent));
   return r;
+}
+// 보유 기간별 세후 차익: 1년(주택 77%·비주택 55%), 2년·3년(주택 1채면 비과세, 비주택 누진 약 25%)
+const CGT = (months, housing) => months < 12 ? (housing ? 0.77 : 0.55) : months < 24 ? (housing ? 0.77 : 0.55) : (housing ? 0 : 0.25);
+function holdTable(sellNet, outlay, loan, rate, housing) {
+  return [12, 24, 36].map(mo => {
+    const g = sellNet - outlay - loan * rate * mo / 12, tax = g > 0 ? g * CGT(mo, housing) : 0;
+    return { mo, gross: g, net: g - tax };
+  });
 }
 // 전세 끼고 사면(갭) 필요 현금 / 월세 놓으면 연 수익률 (대출 이자 차감, 내 돈 대비)
 function rentModel(total, loan, jeonse, wolDep, wolRent, rate = 0.045) {
@@ -304,7 +314,8 @@ const realLine = (a) => {
   const m = a._m; if (!m) return "";
   return `예상 낙찰가 <b>${won(m.bid)}</b> → 필요 현금 <b>${won(m.cash)}</b> <span class="muted">(대출 ${won(m.loan)} = 낙찰가의 <b>${Math.round(m.loanPct * 100)}%</b> · ${m.loanWhy})</span><br>` +
     (a.jeonse || a.wolRent ? `<span class="muted">임대</span> ${a.jeonse ? `전세 ${won(a.jeonse)} → 전세 끼면 내 돈 <b>${won(m.gap)}</b>` : ""}${a.jeonse && a.wolRent ? " · " : ""}${a.wolRent ? `월세 ${won(a.wolDep)}/${a.wolRent}만 → 연 <b class="${m.wolYield >= 0.08 ? "good" : m.wolYield > 0 ? "warn" : "bad"}">${pct(m.wolYield)}</b>` : ""}<br>` : "") +
-    (a.market ? `일반 매매보다 <b class="${m.save >= 0.15 ? "good" : m.save >= 0.1 ? "warn" : "bad"}">${pct(m.save)}</b> 쌈 · 1년 내 팔면 세후 <b class="${m.net > 0 ? (m.roe >= 0.15 ? "good" : "warn") : "bad"}">${won(m.net)}</b> <span class="muted">(내 돈 대비 ${pct(m.roe)})</span><br>` : "");
+    (a.market ? `일반 매매보다 <b class="${m.save >= 0.15 ? "good" : m.save >= 0.1 ? "warn" : "bad"}">${pct(m.save)}</b> 쌈 · 1년 내 팔면 세후 <b class="${m.net > 0 ? (m.roe >= 0.15 ? "good" : "warn") : "bad"}">${won(m.net)}</b> <span class="muted">(내 돈 대비 ${pct(m.roe)})</span><br>` +
+      `<span class="muted">세후 차익 · 보유</span> ${m.holds.map(h => `${h.mo / 12}년 <b class="${h.net > 0 ? "good" : "bad"}">${won(h.net)}</b>`).join(" · ")}${m.resid ? ` <span class="muted">(2년↑ 1주택 비과세 가정)</span>` : ""}<br>` : "");
 };
 const fill = (sel, values) => values.forEach(v => sel.insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`));
 
@@ -623,6 +634,10 @@ function calc() {
     <div class="stat"><div class="muted">수익률 / 내 돈 대비</div><div class="v ${cls(roi)}">${pct(roi)}</div><div class="muted">자기자본 ${pct(roe)}</div></div>
     <div class="stat"><div class="muted">양도세 (추정)</div><div class="v">${won(cgt)}</div><div class="muted">${cgtNote} ${pct(cgtRate)}</div></div>
     <div class="stat"><div class="muted">세후 차익 / 내 돈 대비</div><div class="v ${cls(equity > 0 ? after / equity : -1)}">${won(after)}</div><div class="muted">${pct(equity > 0 ? after / equity : NaN)} · 보유 ${h}개월 기준</div></div>`;
+  const ht = holdTable(market - sellFee, bid + tax + legal + num("evict") + num("repair"), loan, num("rate") / 100, housing);
+  $("holdTable").innerHTML = `<table><tr><th>보유</th><th>이자 누적</th><th>세전</th><th>양도세</th><th>세후</th><th>내 돈 대비</th></tr>` +
+    ht.map(h => `<tr><td>${h.mo / 12}년</td><td>${won(loan * num("rate") / 100 * h.mo / 12)}</td><td>${won(h.gross)}</td><td>${pct(CGT(h.mo, housing))}</td><td><b class="${h.net > 0 ? "good" : "bad"}">${won(h.net)}</b></td><td>${pct(equity > 0 ? h.net / equity : NaN)}</td></tr>`).join("") +
+    `</table><div class="note">1년 안에 팔면 주택 77%·비주택 55%, 2년 미만도 주택 66% 이상이라 거의 남지 않습니다. 2년 이상 보유한 1주택(12억 이하)은 양도세가 없어 가장 유리합니다. 이미 집이 있으면(다주택) 2년 후에도 6~45% 누진세가 붙습니다. 집값 상승은 넣지 않았습니다.</div>`;
   const rm = rentModel(bid + tax + legal + num("evict") + num("repair"), loan, num("jeonse"), num("wolDep"), num("wolRent"), num("rate") / 100);
   $("rentResult").innerHTML = (num("jeonse") ? `<div class="stat"><div class="muted">전세 끼고 사면 내 돈</div><div class="v">${won(rm.gap)}</div><div class="muted">대출 없이 전세금으로 잔금 (갭)</div></div>` : "") +
     (num("wolRent") ? `<div class="stat"><div class="muted">월세 놓으면 연 수익률</div><div class="v ${rm.wolYield >= 0.08 ? "good" : rm.wolYield > 0 ? "warn" : "bad"}">${pct(rm.wolYield)}</div><div class="muted">연 ${won(rm.wolNet)} (월세×12 − 이자) / 내 돈 ${won(rm.wolCash)}</div></div>` : "") ||
