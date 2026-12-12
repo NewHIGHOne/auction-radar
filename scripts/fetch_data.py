@@ -404,6 +404,12 @@ def build_auction_item(r: dict, region: str) -> dict:
     clauses = [c for c in re.split(r"[,.\n/;]", note) if not re.search(r"없음|없다|없는|해당\s*없", c)]
     risks = [(n, w) for n, words, w in RISK_WORDS if any(x in c for c in clauses for x in words)]
     fails = to_int(r.get("yuchalCnt"))
+    rate = (minimum / appraisal) if appraisal else 1
+    item_type = classify(r.get("sclsUtilCd", ""), r.get("dspslUsgNm", ""))
+    # 주거용이 감정가 절반 밑으로 떨어졌으면 대항력 있는 임차인 보증금 인수인 경우가 많음
+    # (예: 2025타경42505 안성 동광아파트 — 비고는 비었지만 임차인 보증금 1.8억 인수)
+    if item_type in ("아파트", "연립", "다세대", "오피스텔", "단독") and rate < 0.5:
+        risks.append(("최저가 50% 미만 — 임차인 보증금 인수 의심", 35))
     if fails >= 5:  # 유찰이 너무 많으면 비고에 안 나온 인수 권리·하자가 있는 경우가 많음
         risks.append(("유찰 과다 (숨은 하자 의심)", 25))
     elif fails >= 3:
