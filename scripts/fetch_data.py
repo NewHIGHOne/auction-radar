@@ -92,7 +92,9 @@ def save_json(name: str, obj) -> None:
 # 종류: (API 경로, 이름 필드, 면적 필드, 보조정보 필드, 묶는 방식)
 RTMS = {
     "아파트": ("RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev", "aptNm", "excluUseAr", None, "complex"),
-    "연립다세대": ("RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade", "mhouseNm", "excluUseAr", None, "complex"),
+    # 연립다세대는 2025년 이후 주소가 RTMSDataSvcRHTrade2 로 바뀜 (공공데이터포털 15126467 확인). 세부 이름이 문서에 없어 차례로 시도
+    "연립다세대": (["RTMSDataSvcRHTrade2/getRTMSDataSvcRHTrade2", "RTMSDataSvcRHTrade2/getRTMSDataSvcRHTrade",
+                "RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade"], "mhouseNm", "excluUseAr", None, "complex"),
     "오피스텔": ("RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade", "offiNm", "excluUseAr", None, "complex"),
     "단독다가구": ("RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade", None, "totalFloorAr", "houseType", "dong"),
     "토지": ("RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade", None, "dealArea", "jimok", "dong"),
@@ -105,8 +107,28 @@ class NotApproved(Exception):
     pass
 
 
+WORKING_PATH: dict = {}
+
+
 def fetch_rtms(kind: str, lawd_cd: str, ymd: str) -> list[dict]:
-    path, name_f, area_f, sub_f, _ = RTMS[kind]
+    paths, name_f, area_f, sub_f, _ = RTMS[kind]
+    if isinstance(paths, str):
+        return _fetch_rtms(paths, kind, lawd_cd, ymd, name_f, area_f, sub_f)
+    if kind in WORKING_PATH:
+        return _fetch_rtms(WORKING_PATH[kind], kind, lawd_cd, ymd, name_f, area_f, sub_f)
+    last = None
+    for path in paths:
+        try:
+            rows = _fetch_rtms(path, kind, lawd_cd, ymd, name_f, area_f, sub_f)
+            WORKING_PATH[kind] = path
+            print(f"  {kind} 주소 사용: {path}")
+            return rows
+        except NotApproved as exc:
+            last = exc
+    raise last
+
+
+def _fetch_rtms(path, kind, lawd_cd, ymd, name_f, area_f, sub_f) -> list[dict]:
     rows, page = [], 1
     while True:
         try:
