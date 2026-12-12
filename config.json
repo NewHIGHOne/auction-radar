@@ -35,8 +35,16 @@
         "41595",
         "41597"
       ]
+    },
+    {
+      "name": "춘천시",
+      "geoName": "강원특별자치도 춘천시",
+      "lawdCd": [
+        "51110",
+        "42110"
+      ]
     }
   ],
-  "courtMaxCallsPerRun": 150,
+  "courtMaxCallsPerRun": 180,
   "courtMaxPagesPerRegion": 20
 }
