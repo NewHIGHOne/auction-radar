@@ -82,6 +82,7 @@
       <option value="rate">최저가율 낮은 순 (많이 떨어진 순)</option>
       <option value="date">매각기일 빠른 순</option>
       <option value="risk">리스크 낮은 순</option>
+      <option value="cash">필요 현금 적은 순</option>
     </select>
     <select id="aRisk">
       <option value="100">리스크 전체</option>
@@ -90,6 +91,23 @@
     </select>
   </div>
   <div class="row">
+    <select id="aPrice">
+      <option value="">전체 가격</option>
+      <optgroup label="내 돈 (필요 현금)">
+        <option value="c:0:3000">내 돈 3천만 이하</option>
+        <option value="c:3000:5000">내 돈 3천~5천만</option>
+        <option value="c:5000:10000">내 돈 5천만~1억</option>
+        <option value="c:10000:20000">내 돈 1억~2억</option>
+        <option value="c:20000:1e9">내 돈 2억 이상</option>
+      </optgroup>
+      <optgroup label="예상 낙찰가">
+        <option value="b:0:10000">1억 이하</option>
+        <option value="b:10000:20000">1억~2억</option>
+        <option value="b:20000:30000">2억~3억</option>
+        <option value="b:30000:50000">3억~5억</option>
+        <option value="b:50000:1e9">5억 이상</option>
+      </optgroup>
+    </select>
     <select id="aUse">
       <option value="">전체 용도</option>
       <option value="pick">⭐ 추천만 (실거주·투자)</option>
@@ -235,6 +253,11 @@ function classify(a) {
   return a._c = live && inv ? ["실거주·투자 추천", "both"] : live ? ["실거주 추천", "live"] : inv ? ["투자 추천", "inv"] : ["관망 (시세 수준)", "gray"];
 }
 const CLS_COLOR = { live: "#2fb36d", inv: "#3d8bfd", both: "#a855f7", red: "#e5484d", gray: "#6b7280", live2: "#3f6b50", inv2: "#3c5378" };
+const priceOk = (a) => {
+  const v = (document.getElementById("aPrice") || {}).value; if (!v || !a._m) return true;
+  const [k, lo, hi] = v.split(":"), x = k === "c" ? a._m.cash : a._m.bid;
+  return x >= +lo && x < +hi;
+};
 const realLine = (a) => {
   const m = a._m; if (!m) return "";
   return `예상 낙찰가 <b>${won(m.bid)}</b> → 필요 현금 <b>${won(m.cash)}</b> <span class="muted">(대출 ${won(m.loan)})</span><br>` +
@@ -295,7 +318,7 @@ function renderMap() {
   });
   auctionLayer.clearLayers();
   if (layers.includes("경매 물건")) {
-    auctions.filter(a => a.coord && (!region || a.region === region)).forEach(a => {
+    auctions.filter(a => a.coord && priceOk(a) && (!region || a.region === region)).forEach(a => {
       const m = L.marker(a.coord, { icon: L.divIcon({ className: "", iconSize: [26, 26],
         html: `<div style="width:26px;height:26px;border-radius:6px;background:${CLS_COLOR[a._c[1]]};color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff">${a.fails}</div>` }) })
         .bindPopup(auctionPopup(a)).addTo(auctionLayer);
@@ -415,9 +438,9 @@ function renderDongs() {
 function renderAuctions() {
   const region = $("aRegion").value, type = $("aType").value, maxRisk = +$("aRisk").value, sort = $("aSort").value;
   const use = $("aUse").value;
-  const list = auctions.filter(a => (!region || a.region === region) && (!type || a.type === type) && a.riskScore <= maxRisk &&
+  const list = auctions.filter(a => priceOk(a) && (!region || a.region === region) && (!type || a.type === type) && a.riskScore <= maxRisk &&
     (!use || (use === "safe" ? a._c[1] !== "red" : use === "pick" ? ["live", "inv", "both"].includes(a._c[1]) : [use, use + "2", "both"].includes(a._c[1]))));
-  const key = { roi: a => -(a.riskScore >= 35 ? -9 : (isFinite(a._m?.roe) ? a._m.roe : -9)), rate: a => a.rate || 9, date: a => a.saleDate || "9", risk: a => a.riskScore };
+  const key = { roi: a => -(a.riskScore >= 35 ? -9 : (isFinite(a._m?.roe) ? a._m.roe : -9)), rate: a => a.rate || 9, date: a => a.saleDate || "9", risk: a => a.riskScore, cash: a => a._m?.cash ?? 1e9 };
   list.sort((a, b) => key[sort](a) < key[sort](b) ? -1 : key[sort](a) > key[sort](b) ? 1 : 0);
   $("aCount").textContent = `${list.length}건`;
   $("auctionList").innerHTML = list.length ? list.slice(0, 150).map(a => {
@@ -446,6 +469,7 @@ function renderAuctions() {
   }).join("") : `<div class="muted">${auctions.length ? "조건에 맞는 물건이 없습니다." : "경매 물건 데이터가 아직 없습니다. 다음 자동 업데이트를 기다려 주세요."}</div>`;
 }
 ["aRegion","aType","aSort","aRisk","aUse"].forEach(id => $(id).onchange = renderAuctions);
+$("aPrice").onchange = () => { renderAuctions(); renderMap(); };
 
 const findAuction = (key) => auctions.find(a => a.case + a.itemNo === key);
 window.toCalc = (key) => {
