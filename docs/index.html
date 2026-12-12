@@ -129,6 +129,17 @@
     <select id="region"><option value="">전체 지역</option></select>
     <input id="search" placeholder="단지명·동 검색">
   </div>
+  <div class="row">
+    <select id="mPrice">
+      <option value="">전체 시세</option>
+      <option value="0:10000">시세 1억 이하</option>
+      <option value="10000:20000">1억~2억</option>
+      <option value="20000:30000">2억~3억</option>
+      <option value="30000:50000">3억~5억</option>
+      <option value="50000:70000">5억~7억</option>
+      <option value="70000:1e9">7억 이상</option>
+    </select>
+  </div>
   <div id="map"></div>
   <div class="muted" style="margin-top:6px">경매(숫자=유찰): <span style="color:#2fb36d">■</span>실거주 <span style="color:#3d8bfd">■</span>투자 <span style="color:#a855f7">■</span>둘 다 <span style="color:#e5484d">■</span>위험 <span style="color:#6b7280">■</span>관망 <span style="color:#3f6b50">■</span><span style="color:#3c5378">■</span>시세 없음 · <span style="color:#14b8a6">●</span>공매 · 원 색: <span class="good">●</span> 평당가 낮음 → <span class="warn">●</span> → <span class="bad">●</span> 높음 (같은 종류 안 비교)</div>
   <div class="card list" id="complexList"></div>
@@ -297,9 +308,10 @@ function colorFor(v, lo, hi) {
   return t < 0.33 ? "#2fb36d" : t < 0.66 ? "#f0a500" : "#e5484d";
 }
 
+const mPriceOk = (v) => { const p = $("mPrice").value; if (!p) return true; const [lo, hi] = p.split(":").map(Number); return v >= lo && v < hi; };
 function renderMap() {
   const region = $("region").value, q = $("search").value.trim();
-  const shown = complexes.filter(c => layers.includes(c.type) && (!region || c.region === region) &&
+  const shown = complexes.filter(c => layers.includes(c.type) && (!$("mPrice").value || c.bands.some(b => mPriceOk(b.median))) && (!region || c.region === region) &&
     (!q || c.apt.includes(q) || c.dong.includes(q)));
   tradeLayer.clearLayers();
   const ranges = {};
@@ -318,7 +330,7 @@ function renderMap() {
   });
   auctionLayer.clearLayers();
   if (layers.includes("경매 물건")) {
-    auctions.filter(a => a.coord && priceOk(a) && (!region || a.region === region)).forEach(a => {
+    auctions.filter(a => a.coord && priceOk(a) && (!$("mPrice").value || mPriceOk(a._m?.bid ?? a.minPrice)) && (!region || a.region === region)).forEach(a => {
       const m = L.marker(a.coord, { icon: L.divIcon({ className: "", iconSize: [26, 26],
         html: `<div style="width:26px;height:26px;border-radius:6px;background:${CLS_COLOR[a._c[1]]};color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff">${a.fails}</div>` }) })
         .bindPopup(auctionPopup(a)).addTo(auctionLayer);
@@ -422,13 +434,14 @@ window.resetCalc = () => {
   $("calcTarget").style.display = "none"; calc(); risk();
 };
 $("region").onchange = () => { renderMap(); renderDongs(); };
+$("mPrice").onchange = () => { window._fitted = false; renderMap(); renderDongs(); };
 $("search").oninput = () => { clearTimeout(window._t); window._t = setTimeout(renderMap, 250); };
 
 // ---------- 동별 시세 (단독·토지·상가) ----------
 let dongType = "단독다가구";
 function renderDongs() {
   const region = $("region").value;
-  const rows = dongs.filter(d => d.type === dongType && (!region || d.region === region)).slice(0, 40);
+  const rows = dongs.filter(d => d.type === dongType && (!region || d.region === region) && mPriceOk(d.medianPrice)).slice(0, 40);
   $("dongTable").innerHTML = rows.length ? `<table><tr><th>지역·동</th><th>거래</th><th>중간값</th><th>평당</th></tr>` +
     rows.map(d => `<tr><td>${esc(d.region)} ${esc(d.dong)}<br><span class="muted">${d.subs.map(esc).join(", ")}</span></td><td>${d.count}</td><td>${won(d.medianPrice)}</td><td>${won(d.perPyeong)}</td></tr>`).join("") + `</table>`
     : `<div class="muted">데이터가 없습니다. 공공데이터포털에서 이 종류의 실거래가 API를 활용신청해야 합니다.</div>`;
