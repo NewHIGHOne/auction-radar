@@ -296,7 +296,7 @@ function renderDongs() {
 function renderAuctions() {
   const region = $("aRegion").value, type = $("aType").value, maxRisk = +$("aRisk").value, sort = $("aSort").value;
   const list = auctions.filter(a => (!region || a.region === region) && (!type || a.type === type) && a.riskScore <= maxRisk);
-  const key = { roi: a => -(a.fails >= 5 ? -1 : (a.roi ?? -9)), rate: a => a.rate || 9, date: a => a.saleDate || "9", risk: a => a.riskScore };
+  const key = { roi: a => -(a.riskScore >= 35 ? -1 : (a.roi ?? -9)), rate: a => a.rate || 9, date: a => a.saleDate || "9", risk: a => a.riskScore };
   list.sort((a, b) => key[sort](a) < key[sort](b) ? -1 : key[sort](a) > key[sort](b) ? 1 : 0);
   $("aCount").textContent = `${list.length}건`;
   $("auctionList").innerHTML = list.length ? list.slice(0, 150).map(a => {
@@ -309,7 +309,7 @@ function renderAuctions() {
       사건번호 <b style="color:#c4a5ff">${esc(a.court)} ${esc(a.case)}</b>${a.itemNo && a.itemNo !== "1" ? ` <span class="muted">(물건 ${esc(a.itemNo)})</span>` : ""}<br>
       감정가 ${won(a.appraisal)} → 최저가 <b>${won(a.minPrice)}</b> <span class="muted">(${pct(a.rate)}, 유찰 ${a.fails}회)</span><br>
       매각기일 <b>${ymd(a.saleDate)}</b><br>
-      ${a.fails >= 5 ? `<span class="tag red">⚠ 유찰 ${a.fails}회: 수익률이 비정상적으로 높게 나올 수 있음, 인수 권리 꼭 확인</span><br>` : ""}
+      ${a.riskScore >= 35 ? `<span class="tag red">⚠ 수익률 믿지 마세요: 인수 권리(임차인 보증금 등) 때문에 싸진 물건일 가능성 큼</span><br>` : ""}
       ${a.market ? `시세 ${won(a.market)} → 예상 차익 <b class="${roiCls}">${won(a.profit)}</b> · 수익률 <b class="${roiCls}">${pct(a.roi)}</b> <span class="muted">(내 돈 대비 ${pct(a.roe)})</span><br><span class="muted">시세 근거: ${esc(a.marketFrom)}</span><br>`
         : `<span class="muted">같은 단지 실거래가 없어 시세 자동 계산 안 됨</span><br>`}
       리스크 <b class="${rc}">${a.riskScore}% ${rl}</b> ${a.risks.map(r => `<span class="tag red">${esc(r)}</span>`).join("")}
