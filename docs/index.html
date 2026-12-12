@@ -192,6 +192,15 @@
       <div><label>보유 기간 (개월)</label><input id="hold" type="number" value="12"></div>
     </div>
   </div>
+  <div class="card">
+    <h3>임대 (전세 · 월세)</h3>
+    <div class="grid">
+      <div><label>전세 시세 (만원)</label><input id="jeonse" type="number" inputmode="numeric" placeholder="자동 또는 직접"></div>
+      <div><label>월세 보증금 (만원)</label><input id="wolDep" type="number" inputmode="numeric" placeholder="자동 또는 직접"></div>
+      <div><label>월세 (만원)</label><input id="wolRent" type="number" inputmode="numeric" placeholder="자동 또는 직접"></div>
+    </div>
+    <div class="result" id="rentResult" style="margin-top:8px"></div>
+  </div>
   <div class="card"><h3>결과</h3><div class="result" id="calcResult"></div></div>
   <div class="card"><h3>일반 매매 vs 경매 비교</h3><div id="compare"></div></div>
   <div class="card">
@@ -253,6 +262,19 @@ function model(a, bid) {
   r.roe = cash > 0 ? r.net / cash : NaN;
   const buyTotal = a.market * (1 + tr + 0.005 + 0.005);
   r.save = (buyTotal - (bid + costs)) / buyTotal;
+  Object.assign(r, rentModel(bid + costs, loan, a.jeonse, a.wolDep, a.wolRent));
+  return r;
+}
+// 전세 끼고 사면(갭) 필요 현금 / 월세 놓으면 연 수익률 (대출 이자 차감, 내 돈 대비)
+function rentModel(total, loan, jeonse, wolDep, wolRent, rate = 0.045) {
+  const r = {};
+  if (jeonse) r.gap = total - jeonse;  // 전세금으로 잔금 → 대출 없이 들어가는 내 돈
+  if (wolRent) {
+    const myCash = total - loan - (wolDep || 0);
+    r.wolNet = wolRent * 12 - loan * rate;  // 연 순수익 (관리·공실·세금 제외)
+    r.wolYield = myCash > 0 ? r.wolNet / myCash : NaN;
+    r.wolCash = myCash;
+  }
   return r;
 }
 function classify(a) {
@@ -272,6 +294,7 @@ const priceOk = (a) => {
 const realLine = (a) => {
   const m = a._m; if (!m) return "";
   return `예상 낙찰가 <b>${won(m.bid)}</b> → 필요 현금 <b>${won(m.cash)}</b> <span class="muted">(대출 ${won(m.loan)})</span><br>` +
+    (a.jeonse || a.wolRent ? `<span class="muted">임대</span> ${a.jeonse ? `전세 ${won(a.jeonse)} → 전세 끼면 내 돈 <b>${won(m.gap)}</b>` : ""}${a.jeonse && a.wolRent ? " · " : ""}${a.wolRent ? `월세 ${won(a.wolDep)}/${a.wolRent}만 → 연 <b class="${m.wolYield >= 0.08 ? "good" : m.wolYield > 0 ? "warn" : "bad"}">${pct(m.wolYield)}</b>` : ""}<br>` : "") +
     (a.market ? `일반 매매보다 <b class="${m.save >= 0.15 ? "good" : m.save >= 0.1 ? "warn" : "bad"}">${pct(m.save)}</b> 쌈 · 1년 내 팔면 세후 <b class="${m.net > 0 ? (m.roe >= 0.15 ? "good" : "warn") : "bad"}">${won(m.net)}</b> <span class="muted">(내 돈 대비 ${pct(m.roe)})</span><br>` : "");
 };
 const fill = (sel, values) => values.forEach(v => sel.insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`));
@@ -379,7 +402,8 @@ function onbidCoord(o) {
   return o._coord;
 }
 function complexPopup(c) {
-  const bands = c.bands.map(b => `${b.band}: <b>${won(b.median)}</b> (${b.count}건)`).join("<br>");
+  const bands = c.bands.map(b => `${b.band}: <b>${won(b.median)}</b> (${b.count}건)`).join("<br>") +
+    (c.rents?.length ? "<br><span style='color:#888'>전월세</span><br>" + c.rents.map(r => `${r.band}: ${r.jeonse ? `전세 <b>${won(r.jeonse)}</b>` : ""}${r.jeonse && r.wolRent ? " · " : ""}${r.wolRent ? `월세 ${won(r.wolDep)}/<b>${r.wolRent}만</b>` : ""}`).join("<br>") : "");
   const recent = c.recent.slice(0, 4).map(t => `${t.date} ${t.area}㎡ ${t.floor}층 ${won(t.price)}`).join("<br>");
   return `<b>${esc(c.apt)}</b> <span style="color:#888">${esc(c.type)}</span><br><span style="color:#888">${esc(c.region)} ${esc(c.dong)} ${esc(c.jibun)} · ${c.built || "?"}년${c.approx ? " · 위치 근사" : ""}</span><br>${bands}<br><br><span style="color:#888">최근 거래</span><br>${recent}<br>
     <button onclick="useMarket(${c.bands[0]?.median || 0}, '${esc(c.apt + " " + (c.bands[0]?.band || ""))}')">이 시세로 계산</button>`;
@@ -429,7 +453,7 @@ function calcTargetHtml(a) {
 }
 window.resetCalc = () => {
   currentAuction = null; extraRisk = { w: 0, names: [] };
-  ["appraisal","market","bid"].forEach(id => $(id).value = ""); $("fails").value = 0;
+  ["appraisal","market","bid","jeonse","wolDep","wolRent"].forEach(id => $(id).value = ""); $("fails").value = 0;
   document.querySelectorAll("#riskChecks input").forEach(c => c.checked = false);
   $("calcTarget").style.display = "none"; calc(); risk();
 };
@@ -491,6 +515,7 @@ window.toCalc = (key) => {
   $("bang").value = RESID.includes(a.type) ? BANG(a.region) : 0; $("ltv").value = RESID.includes(a.type) ? 70 : 60;
   // 시세가 없으면 이전 값을 남기지 않고 비워 둠 (엉뚱한 수익률 방지)
   $("market").value = a.market || "";
+  $("jeonse").value = a.jeonse || ""; $("wolDep").value = a.wolDep || ""; $("wolRent").value = a.wolRent || "";
   // 법원마다 저감률이 달라서 실제 최저가로 거꾸로 계산 (평택지원 등은 30%)
   if (a.fails > 0 && a.appraisal && a.minPrice) {
     const cut = 1 - Math.pow(a.minPrice / a.appraisal, 1 / a.fails);
@@ -533,7 +558,7 @@ const RISKS = [  // [표시명, 가중치, 자동 체크용 단어]
 ];
 $("riskChecks").innerHTML = RISKS.map((r, i) =>
   `<label class="check"><input type="checkbox" data-i="${i}">${r[0]}<span class="w">+${r[1]}</span></label>`).join("");
-const FIELDS = ["appraisal","market","fails","cut","bid","tax","legal","evict","repair","brokerage","ltv","ltvBid","bang","rate","hold"];
+const FIELDS = ["appraisal","market","fails","cut","bid","tax","legal","evict","repair","brokerage","ltv","ltvBid","bang","rate","hold","jeonse","wolDep","wolRent"];
 const num = (id) => parseFloat($(id).value) || 0;
 
 function calc() {
@@ -571,6 +596,10 @@ function calc() {
     <div class="stat"><div class="muted">수익률 / 내 돈 대비</div><div class="v ${cls(roi)}">${pct(roi)}</div><div class="muted">자기자본 ${pct(roe)}</div></div>
     <div class="stat"><div class="muted">양도세 (추정)</div><div class="v">${won(cgt)}</div><div class="muted">${cgtNote} ${pct(cgtRate)}</div></div>
     <div class="stat"><div class="muted">세후 차익 / 내 돈 대비</div><div class="v ${cls(equity > 0 ? after / equity : -1)}">${won(after)}</div><div class="muted">${pct(equity > 0 ? after / equity : NaN)} · 보유 ${h}개월 기준</div></div>`;
+  const rm = rentModel(bid + tax + legal + num("evict") + num("repair"), loan, num("jeonse"), num("wolDep"), num("wolRent"), num("rate") / 100);
+  $("rentResult").innerHTML = (num("jeonse") ? `<div class="stat"><div class="muted">전세 끼고 사면 내 돈</div><div class="v">${won(rm.gap)}</div><div class="muted">대출 없이 전세금으로 잔금 (갭)</div></div>` : "") +
+    (num("wolRent") ? `<div class="stat"><div class="muted">월세 놓으면 연 수익률</div><div class="v ${rm.wolYield >= 0.08 ? "good" : rm.wolYield > 0 ? "warn" : "bad"}">${pct(rm.wolYield)}</div><div class="muted">연 ${won(rm.wolNet)} (월세×12 − 이자) / 내 돈 ${won(rm.wolCash)}</div></div>` : "") ||
+    `<div class="muted" style="grid-column:1/-1">전세·월세 시세를 넣으면 계산됩니다.</div>`;
   // 같은 집을 그냥 사는 경우와 비교 (대출이자·양도세는 양쪽 같다고 보고 뺌)
   const buyTotal = market * (1 + num("tax") + num("legal") / 100 + num("brokerage") / 100);
   const auctionTotal = bid + tax + legal + num("evict") + num("repair");
