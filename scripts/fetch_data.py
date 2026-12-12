@@ -15,6 +15,7 @@ import re
 import statistics
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -290,10 +291,20 @@ class CourtSession:
         self.max_calls = CONFIG.get("courtMaxCallsPerRun", 120)
 
     def warm(self):
-        req = urllib.request.Request(f"{COURT_BASE}/pgj/index.on", headers={
-            "User-Agent": BROWSER_UA, "Accept-Language": "ko-KR,ko;q=0.9"})
-        with self.opener.open(req, timeout=30) as r:
-            r.read()
+        """세션 쿠키 받기. 실패해도 검색은 시도해 보고, 상태 코드를 기록으로 남김."""
+        for path in ("/pgj/index.on", "/"):
+            req = urllib.request.Request(COURT_BASE + path, headers={
+                "User-Agent": BROWSER_UA, "Accept-Language": "ko-KR,ko;q=0.9",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"})
+            try:
+                with self.opener.open(req, timeout=30) as r:
+                    r.read()
+                    print(f"  법원경매 접속 {path}: {r.status}")
+                    return
+            except urllib.error.HTTPError as exc:
+                print(f"  법원경매 접속 {path}: HTTP {exc.code} {exc.read()[:200]!r}")
+            except Exception as exc:
+                print(f"  법원경매 접속 {path}: {exc}")
 
     def search(self, page: int, sido: str, sgg: str) -> dict:
         if self.calls >= self.max_calls:
@@ -446,10 +457,14 @@ def match_market(item: dict, complexes: list[dict]) -> None:
 
 def fetch_court(complexes: list[dict], geo_names: dict) -> list[dict] | None:
     sess = CourtSession()
+    sess.warm()
     try:
-        sess.warm()
+        sess.search(1, "41", "")  # 접속 확인용 한 번
+    except urllib.error.HTTPError as exc:
+        print(f"법원경매 검색 불가: HTTP {exc.code} {exc.read()[:200]!r}")
+        return None
     except Exception as exc:
-        print(f"법원경매 접속 실패: {exc}")
+        print(f"법원경매 검색 불가: {exc}")
         return None
     items = []
     for region in CONFIG["regions"]:
