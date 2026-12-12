@@ -261,7 +261,10 @@ function model(a, bid) {
   const costs = bid * tr + bid * 0.005 + 300 + 500;
   const loan = loanOf(bid, a.appraisal || bid, resid, BANG(a.region));
   const interest = loan * 0.045, cash = bid + costs - loan;
-  const r = { bid, loan, cash, resid };
+  const ap = a.appraisal || bid, byAp = ap * (resid ? 0.7 : 0.6), byBid = bid * 0.8;
+  const basis = resid && Math.min(byAp, byBid) > 60000 ? "주택 6억 한도" : byAp <= byBid ? `감정가 ${resid ? 70 : 60}%` : "낙찰가 80%";
+  const r = { bid, loan, cash, resid, loanPct: bid ? loan / bid : 0,
+    loanWhy: basis + (resid ? ` − 방공제 ${won(BANG(a.region))}` : "") };
   if (!a.market) return r;
   const gross = a.market * 0.995 - (bid + costs + interest);
   r.gross = gross; r.net = gross > 0 ? gross * (1 - (resid ? 0.77 : 0.55)) : gross;
@@ -299,7 +302,7 @@ const priceOk = (a) => {
 };
 const realLine = (a) => {
   const m = a._m; if (!m) return "";
-  return `예상 낙찰가 <b>${won(m.bid)}</b> → 필요 현금 <b>${won(m.cash)}</b> <span class="muted">(대출 ${won(m.loan)})</span><br>` +
+  return `예상 낙찰가 <b>${won(m.bid)}</b> → 필요 현금 <b>${won(m.cash)}</b> <span class="muted">(대출 ${won(m.loan)} = 낙찰가의 <b>${Math.round(m.loanPct * 100)}%</b> · ${m.loanWhy})</span><br>` +
     (a.jeonse || a.wolRent ? `<span class="muted">임대</span> ${a.jeonse ? `전세 ${won(a.jeonse)} → 전세 끼면 내 돈 <b>${won(m.gap)}</b>` : ""}${a.jeonse && a.wolRent ? " · " : ""}${a.wolRent ? `월세 ${won(a.wolDep)}/${a.wolRent}만 → 연 <b class="${m.wolYield >= 0.08 ? "good" : m.wolYield > 0 ? "warn" : "bad"}">${pct(m.wolYield)}</b>` : ""}<br>` : "") +
     (a.market ? `일반 매매보다 <b class="${m.save >= 0.15 ? "good" : m.save >= 0.1 ? "warn" : "bad"}">${pct(m.save)}</b> 쌈 · 1년 내 팔면 세후 <b class="${m.net > 0 ? (m.roe >= 0.15 ? "good" : "warn") : "bad"}">${won(m.net)}</b> <span class="muted">(내 돈 대비 ${pct(m.roe)})</span><br>` : "");
 };
@@ -615,7 +618,7 @@ function calc() {
     <div class="stat"><div class="muted">현재 최저가 (계산)</div><div class="v">${won(minPrice)}</div><div class="muted">감정가의 ${pct(minPrice / appraisal)}</div></div>
     <div class="stat"><div class="muted">입찰가 (시세 대비)</div><div class="v">${won(bid)}</div><div class="muted">시세의 ${pct(bid / market)}</div></div>
     <div class="stat"><div class="muted">총 투입 비용</div><div class="v">${won(totalCost)}</div><div class="muted">세금 ${won(tax)} · 이자 ${won(interest)}</div></div>
-    <div class="stat"><div class="muted">실제 필요 현금</div><div class="v">${won(equity)}</div><div class="muted">대출 ${won(loan)} (감정가 ${num("ltv")}%·낙찰가 ${num("ltvBid")}% 중 작은 값${housing && num("bang") ? " − 방공제" : ""})</div></div>
+    <div class="stat"><div class="muted">실제 필요 현금</div><div class="v">${won(equity)}</div><div class="muted">대출 ${won(loan)} = 낙찰가의 <b>${bid ? Math.round(loan / bid * 100) : 0}%</b> (감정가 ${num("ltv")}%·낙찰가 ${num("ltvBid")}% 중 작은 값${housing && num("bang") ? " − 방공제" : ""})</div></div>
     <div class="stat"><div class="muted">예상 차익 (세전)</div><div class="v ${cls(roi)}">${won(profit)}</div><div class="muted">양도세 별도</div></div>
     <div class="stat"><div class="muted">수익률 / 내 돈 대비</div><div class="v ${cls(roi)}">${pct(roi)}</div><div class="muted">자기자본 ${pct(roe)}</div></div>
     <div class="stat"><div class="muted">양도세 (추정)</div><div class="v">${won(cgt)}</div><div class="muted">${cgtNote} ${pct(cgtRate)}</div></div>
