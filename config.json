@@ -37,6 +37,6 @@
       ]
     }
   ],
-  "courtMaxCallsPerRun": 120,
-  "courtMaxPagesPerRegion": 15
+  "courtMaxCallsPerRun": 150,
+  "courtMaxPagesPerRegion": 20
 }
