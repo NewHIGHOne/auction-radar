@@ -536,6 +536,13 @@ def main() -> int:
     GEO_CACHE.update(load_json(DATA_DIR / "geocache.json", {}))
     geo_names = {r["name"]: r["geoName"] for r in CONFIG["regions"]}
 
+    if os.environ.get("COURT_ONLY") == "true":  # 법원경매만 빠르게 점검
+        saved = load_json(DATA_DIR / "trades.json", {})
+        auction = fetch_court(saved.get("complexes", []), geo_names)
+        if auction:
+            save_json("auction.json", {"updated": date.today().isoformat(), "items": auction})
+        return 0
+
     complexes, dongs, status = [], [], {}
     for kind, spec in RTMS.items():
         approved = True
