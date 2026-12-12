@@ -2,7 +2,8 @@ name: 데이터 자동 업데이트
 
 on:
   schedule:
-    - cron: "17 18 * * *"   # 매일 새벽 3시 17분 (한국 시간)
+    - cron: "17 18 * * *"   # 매일 새벽 3시 17분 (한국 시간) 전체 업데이트
+    - cron: "47 23 * * *"   # 매일 아침 8시 47분 법원경매만 한 번 더 (새벽에 막히는 경우 대비)
   workflow_dispatch:         # 액션 탭에서 수동 실행 버튼
     inputs:
       court_only:
@@ -27,7 +28,7 @@ jobs:
       - name: 데이터 수집
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-          COURT_ONLY: ${{ inputs.court_only }}
+          COURT_ONLY: ${{ inputs.court_only || github.event.schedule == '47 23 * * *' }}
         run: python scripts/fetch_data.py
       - name: 변경 사항 저장
         run: |
