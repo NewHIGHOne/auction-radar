@@ -110,6 +110,18 @@
 <!-- 3. 계산기 -->
 <section id="tab-calc">
   <div class="card" id="calcTarget" style="display:none"></div>
+  <div class="card" id="regCard">
+    <h3>등기부 자동 체크 (무료 · 휴대폰 안에서만 처리)</h3>
+    <div class="muted">등기부 화면 캡처를 올리거나, 글자를 복사해 붙여넣으세요. 사진은 밖으로 보내지 않고 이 휴대폰에서 글자만 읽습니다.</div>
+    <div class="btns">
+      <label class="act" style="margin:0;color:#fff;font-size:13px;cursor:pointer">사진 올리기<input id="regFiles" type="file" accept="image/*" multiple style="display:none"></label>
+      <button class="act sub" id="regRun">붙여넣은 글자 분석</button>
+    </div>
+    <textarea id="regText" rows="4" placeholder="등기부 글자를 복사해 여기에 붙여넣어도 됩니다 (사진보다 정확)" style="width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#11141a;color:var(--text);font-size:13px"></textarea>
+    <div id="regStatus" class="muted" style="margin-top:6px"></div>
+    <div id="regResult"></div>
+  </div>
+
   <div class="card">
     <h3>물건 정보</h3>
     <div class="grid">
@@ -353,6 +365,7 @@ const RISKS = [  // [표시명, 가중치, 자동 체크용 단어]
   ["점유자 불명·명도 어려움 예상", 10, ""],
   ["재매각 (전 낙찰자 잔금 미납)", 10, "재매각"],
   ["위반건축물 표시", 5, "위반건축물"],
+  ["선순위 가처분·가등기·신탁 등 인수 권리", 35, "인수 권리"],
 ];
 $("riskChecks").innerHTML = RISKS.map((r, i) =>
   `<label class="check"><input type="checkbox" data-i="${i}">${r[0]}<span class="w">+${r[1]}</span></label>`).join("");
@@ -398,6 +411,107 @@ FIELDS.forEach(f => $(f).addEventListener("input", () => { calc(); risk(); }));
 document.querySelectorAll("#riskChecks input").forEach(c => c.onchange = risk);
 calc(); risk();
 
+
+// ---------- 등기부 자동 체크 (글자 읽기 + 규칙) ----------
+// 등기부 텍스트 → 권리 목록, 말소기준권리, 인수 위험
+function parseRegistry(text) {
+  const BASE = ["근저당권", "저당권", "가압류", "압류", "담보가등기", "경매개시결정"];
+  const RIGHTS = [  // [찾을 단어, 표시명, 말소기준 후보인가, 선순위면 인수 위험, 날짜 무관 위험]
+    ["근저당권설정", "근저당권", true], ["근저당권", "근저당권", true], ["저당권설정", "저당권", true],
+    ["가압류", "가압류", true], ["압류", "압류", true], ["담보가등기", "담보가등기", true],
+    ["강제경매개시결정", "경매개시결정", true], ["임의경매개시결정", "경매개시결정", true], ["경매개시결정", "경매개시결정", true],
+    ["가처분", "가처분", false, true], ["소유권이전청구권가등기", "가등기", false, true], ["가등기", "가등기", false, true],
+    ["전세권설정", "전세권", false, true], ["전세권", "전세권", false, true],
+    ["임차권설정", "임차권", false, true], ["임차권등기", "임차권등기", false, true], ["주택임차권", "임차권등기", false, true],
+    ["지상권설정", "지상권", false, true], ["지상권", "지상권", false, true], ["지역권", "지역권", false, true],
+    ["환매특약", "환매특약", false, true, true], ["예고등기", "예고등기", false, true, true], ["신탁", "신탁", false, true, true],
+  ];
+  const dateRe = /(\d{4})\s*[년.\-\/]\s*(\d{1,2})\s*[월.\-\/]\s*(\d{1,2})/;
+  const lines = text.replace(/\r/g, "").split("\n").map(s => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const found = [], cancelRefs = [];
+  let section = "갑구";
+  lines.forEach((line, i) => {
+    const compact = line.replace(/\s/g, "");
+    if (compact.includes("을구")) section = "을구";
+    else if (compact.includes("갑구")) section = "갑구";
+    const no = (compact.match(/^(\d+)(?:-\d+)?(?!\d*[년.])/) || [])[1];
+    // "1번근저당권설정등기말소" 같은 줄 → 그 번호의 권리는 이미 지워짐
+    if (/말소|해지|취하|해제|해제등기/.test(compact)) {
+      const ref = line.replace(/^\s*\d+(-\d+)?\s+/, "").replace(/\s/g, "").match(/(\d+)번/);
+      cancelRefs.push({ section, no: ref ? ref[1] : null, line });
+      return;
+    }
+    const hit = RIGHTS.find(r => compact.includes(r[0]));
+    if (!hit) return;
+    const m = line.match(dateRe) || (lines[i + 1] || "").match(dateRe);
+    const date = m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : null;
+    found.push({ name: hit[1], date, section, no, base: !!hit[2], seniorRisk: !!hit[3], always: !!hit[4], line });
+  });
+  found.forEach(f => { f.cancelled = cancelRefs.some(c => c.no && c.section === f.section && c.no === f.no); });
+  const live = found.filter(f => !f.cancelled);
+  const bases = live.filter(f => f.base && f.date).sort((a, b) => a.date.localeCompare(b.date));
+  const baseRight = bases[0] || null;
+  live.forEach(f => {
+    if (f.always) f.status = "인수 위험 (날짜 무관)";
+    else if (!baseRight) f.status = "판단 불가";
+    else if (f === baseRight) f.status = "말소기준권리";
+    else if (f.seniorRisk && f.date && f.date < baseRight.date) f.status = "인수 위험 (선순위)";
+    else if (f.seniorRisk && !f.date) f.status = "날짜 확인 필요";
+    else f.status = "말소 예상";
+  });
+  const flags = {
+    tenant: live.some(f => ["전세권", "임차권", "임차권등기"].includes(f.name) && f.status.startsWith("인수")),
+    lien: /유치권/.test(text),
+    surface: live.some(f => f.name === "지상권" && f.status.startsWith("인수")) || /법정지상권/.test(text),
+    share: /지분|공유자/.test(text),
+    land: /토지별도등기|대지권\s*미등기|대지권없음/.test(text.replace(/\s/g, "")) ,
+    other: live.some(f => ["가처분", "가등기", "환매특약", "예고등기", "신탁"].includes(f.name) && f.status.startsWith("인수")),
+  };
+  return { rights: live, cancelled: found.filter(f => f.cancelled).length, baseRight, flags };
+}
+
+let ocrWorker = null;
+async function loadOcr() {
+  if (!window.Tesseract) {
+    await new Promise((ok, fail) => { const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"; s.onload = ok; s.onerror = fail; document.head.appendChild(s); });
+  }
+  if (!ocrWorker) ocrWorker = await Tesseract.createWorker("kor", 1, {
+    logger: m => { if (m.status === "recognizing text") $("regStatus").textContent = `글자 읽는 중… ${Math.round(m.progress * 100)}%`; } });
+  return ocrWorker;
+}
+$("regFiles").onchange = async (e) => {
+  const files = [...e.target.files]; if (!files.length) return;
+  try {
+    $("regStatus").textContent = "글자 인식 도구 준비 중… (처음 한 번만 10~20초)";
+    const w = await loadOcr();
+    let text = "";
+    for (let i = 0; i < files.length; i++) {
+      $("regStatus").textContent = `${i + 1}/${files.length}장 읽는 중…`;
+      text += (await w.recognize(files[i])).data.text + "\n";
+    }
+    $("regText").value = text.trim();
+    showRegistry(text);
+  } catch (err) { $("regStatus").textContent = "글자 인식에 실패했습니다. 글자를 복사해 붙여넣어 주세요."; }
+  e.target.value = "";
+};
+$("regRun").onclick = () => showRegistry($("regText").value);
+function showRegistry(text) {
+  if (!text.trim()) { $("regStatus").textContent = "분석할 글자가 없습니다."; return; }
+  const r = parseRegistry(text);
+  const color = s => s.startsWith("인수") ? "bad" : s === "말소기준권리" ? "warn" : s === "말소 예상" ? "good" : "muted";
+  $("regStatus").textContent = `권리 ${r.rights.length}개 찾음${r.cancelled ? ` · 이미 말소된 ${r.cancelled}개 제외` : ""}`;
+  $("regResult").innerHTML = r.rights.length ? `<table style="margin-top:6px"><tr><th>구분</th><th>권리</th><th>접수일</th><th>판단</th></tr>` +
+    r.rights.slice().sort((a, b) => (a.date || "9").localeCompare(b.date || "9")).map(f =>
+      `<tr><td>${esc(f.section)} ${esc(f.no || "")}</td><td>${esc(f.name)}</td><td>${f.date || "?"}</td><td class="${color(f.status)}">${esc(f.status)}</td></tr>`).join("") + `</table>` +
+    `<div class="note">말소기준권리: <b>${r.baseRight ? `${esc(r.baseRight.name)} (${r.baseRight.date})` : "못 찾음"}</b><br>` +
+    `※ 글자 인식이 틀릴 수 있으니 날짜를 원본과 꼭 대조하세요. 임차인의 대항력은 등기일이 아니라 <b>전입일</b> 기준이라 매각물건명세서의 전입일도 확인해야 합니다. 정밀 분석이 필요하면 캡처를 Claude 채팅에 보내세요.</div>`
+    : `<div class="muted">권리 단어를 찾지 못했습니다. 사진이 흐리면 글자를 복사해 붙여넣어 보세요.</div>`;
+  // 계산기 리스크 항목 자동 체크
+  const map = { tenant: 0, lien: 1, surface: 2, share: 3, land: 4, other: 8 };
+  document.querySelectorAll("#riskChecks input").forEach(c => { const k = Object.keys(map).find(k => map[k] == c.dataset.i); if (k && r.flags[k]) c.checked = true; });
+  risk();
+}
 // ---------- 공매 ----------
 let onbidType = "부동산";
 function renderOnbid() {
