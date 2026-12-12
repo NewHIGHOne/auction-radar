@@ -601,8 +601,10 @@ function parseRegistry(text) {
       cancelRefs.push({ section, no: ref ? ref[1] : null, line });
       return;
     }
-    const hit = RIGHTS.find(r => compact.includes(r[0]));
+    let hit = RIGHTS.find(r => compact.includes(r[0]));
     if (!hit) return;
+    // "신탁재산귀속"·"신탁재산처분"은 신탁이 끝났다는 기록 → 인수 권리 아님
+    if (hit[1] === "신탁" && /신탁재산(귀속|처분)|신탁해지|신탁말소/.test(compact)) return;
     // 날짜는 같은 줄 → 바로 위 → 바로 아래 → 두 줄 위 순서로 찾음 (표가 여러 줄로 읽히는 경우)
     const m = [line, lines[i - 1], lines[i + 1], lines[i - 2]].map(l => (l || "").match(dateRe)).find(Boolean);
     // 탱크옥션식 "갑(7)" / "을(3)" 표시로 구분·번호 보정
@@ -619,7 +621,8 @@ function parseRegistry(text) {
   const bases = live.filter(f => f.base && f.date).sort((a, b) => a.date.localeCompare(b.date));
   const baseRight = live.find(f => f.siteSays === "base") || bases[0] || null;
   live.forEach(f => {
-    if (f.always) f.status = "인수 위험 (날짜 무관)";
+    if (f.always && !f.date) f.status = "확인 필요 (등기 날짜 못 찾음)";
+    else if (f.always) f.status = "인수 위험 (날짜 무관)";
     else if (!baseRight) f.status = "판단 불가";
     else if (f === baseRight) f.status = "말소기준권리";
     else if (f.siteSays === "keep") f.status = "인수 위험 (사이트 표시)";
@@ -704,6 +707,8 @@ Promise.all(["trades", "auction", "onbid"].map(n =>
 .then(([t, a, o]) => {
   complexes = t?.complexes || []; dongs = t?.dongs || []; auctions = a?.items || []; onbids = o?.items || [];
   complexes.forEach(c => { c.type = c.type || "아파트"; });
+  // 법원 용도가 "연립주택,다세대,빌라"처럼 여러 개면 '기타'로 들어오던 것 보정
+  auctions.forEach(a => { if (a.type === "기타" && /다세대|연립|빌라/.test(a.usage || "") && !/근린|상가|공장|토지/.test(a.usage || "")) a.type = "다세대"; });
   auctions.forEach(classify);
   const missing = t?.status ? Object.entries(t.status).filter(([, s]) => s !== "ok").map(([k]) => k) : [];
   $("updated").innerHTML = t ? `업데이트 ${t.updated} · 경매 ${auctions.length}건 · 실거래 ${complexes.reduce((s, c) => s + c.count, 0).toLocaleString()}건` +

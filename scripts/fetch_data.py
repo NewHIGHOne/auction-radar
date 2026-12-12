@@ -393,6 +393,8 @@ def classify(scls: str, usg: str) -> str:
         if s.startswith(p):
             return t
     usg = usg or ""
+    if any(w in usg for w in ("다세대", "연립", "빌라")) and not any(w in usg for w in ("근린", "상가", "공장", "토지")):
+        return "다세대"
     for word, t in [("아파트형공장", "상가"), ("아파트", "아파트"), ("오피스텔", "오피스텔"), ("다세대", "다세대"),
                     ("연립", "연립"), ("단독", "단독"), ("다가구", "단독"), ("근린", "상가"), ("상가", "상가"),
                     ("토지", "토지"), ("대지", "토지"), ("임야", "토지"), ("공장", "공장")]:
