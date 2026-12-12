@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>경매 레이더 · 경기 남부</title>
+<title>경매 레이더</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
   :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e8eaef; --sub:#9aa3b2;
@@ -56,7 +56,7 @@
 </head>
 <body>
 <header>
-  <h1>경매 레이더 · 경기 남부</h1>
+  <h1>경매 레이더 · 경기 남부 · 춘천</h1>
   <div class="updated" id="updated">데이터 불러오는 중…</div>
 </header>
 <nav>
@@ -240,7 +240,7 @@ function renderMap() {
       bounds.push(a.coord);
     });
   }
-  if (bounds.length && (region || q)) map.fitBounds(bounds, { padding: [20, 20], maxZoom: 15 });
+  if (bounds.length && (region || q || !window._fitted)) { map.fitBounds(bounds, { padding: [20, 20], maxZoom: 15 }); window._fitted = true; }
 
   const list = shown.slice().sort((a, b) => b.count - a.count).slice(0, 50);
   $("complexList").innerHTML = list.length ? list.map(c => {
