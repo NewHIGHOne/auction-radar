@@ -1,15 +1,17 @@
-"""경매 레이더 데이터 수집 스크립트.
+"""경매 레이더 데이터 수집 스크립트 (GitHub Actions가 매일 새벽 실행).
 
-GitHub Actions가 매일 새벽 실행합니다.
-- 국토부 아파트 매매 실거래가(상세) → 단지별 최근 시세
-- 온비드 공고목록 → 부동산 공매 공고
-결과는 docs/data/*.json 으로 저장되고, docs/index.html 지도가 읽어서 보여줍니다.
+1) 국토부 실거래가: 아파트·연립다세대·오피스텔(단지별) + 단독다가구·토지·상업업무용(동별)
+2) 법원경매: 관심 지역 진행 물건 (감정가·최저가·유찰·매각기일) + 시세 매칭 → 예상 수익률·리스크
+3) 온비드 공매: 부동산(관심 지역) + 자동차·동산
 
-인증키는 GitHub Secrets 의 DATA_GO_KR_KEY 에서 읽습니다. 코드에 키를 적지 마세요.
+결과: docs/data/trades.json, auction.json, onbid.json
+인증키: GitHub Secrets 의 DATA_GO_KR_KEY (코드에 키를 적지 마세요)
 """
 
 import json
 import os
+import random
+import re
 import statistics
 import sys
 import time
@@ -17,27 +19,29 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import date, timedelta
+from http.cookiejar import CookieJar
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "docs" / "data"
 CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
-
 SERVICE_KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
-TRADE_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev"
-NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 UA = "auction-radar-personal/1.0 (github.com/NewHIGHOne/auction-radar)"
+BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
+PYEONG = 3.3058
 
 
-def http_get(url: str, params: dict, timeout: int = 30) -> bytes:
+# ================================================================ 공통
+def http_get(url: str, params: dict, timeout: int = 30, tries: int = 3) -> bytes:
     query = urllib.parse.urlencode(params, safe=":,")
     req = urllib.request.Request(f"{url}?{query}", headers={"User-Agent": UA})
-    for attempt in range(3):
+    for attempt in range(tries):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.read()
-        except Exception as exc:  # 네트워크 일시 오류는 재시도
-            if attempt == 2:
+        except Exception as exc:
+            if attempt == tries - 1:
                 raise
             print(f"  재시도({attempt + 1}): {exc}")
             time.sleep(3)
@@ -52,46 +56,88 @@ def recent_months(n: int) -> list[str]:
     return months
 
 
-def to_int(text: str | None) -> int:
+def to_int(text) -> int:
     try:
-        return int(str(text).replace(",", "").strip())
+        return int(float(str(text).replace(",", "").strip()))
     except (TypeError, ValueError):
         return 0
 
 
-def to_float(text: str | None) -> float:
+def to_float(text) -> float:
     try:
-        return float(str(text).strip())
+        return float(str(text).replace(",", "").strip())
     except (TypeError, ValueError):
         return 0.0
 
 
-# ---------------------------------------------------------------- 실거래가
-def fetch_trades(lawd_cd: str, ymd: str) -> list[dict]:
+def load_json(path: Path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return default
+
+
+def save_json(name: str, obj) -> None:
+    (DATA_DIR / name).write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+
+
+# ================================================================ 1. 실거래가
+# 종류: (API 경로, 이름 필드, 면적 필드, 보조정보 필드, 묶는 방식)
+RTMS = {
+    "아파트": ("RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev", "aptNm", "excluUseAr", None, "complex"),
+    "연립다세대": ("RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade", "mhouseNm", "excluUseAr", None, "complex"),
+    "오피스텔": ("RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade", "offiNm", "excluUseAr", None, "complex"),
+    "단독다가구": ("RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade", None, "totalFloorAr", "houseType", "dong"),
+    "토지": ("RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade", None, "dealArea", "jimok", "dong"),
+    "상업업무용": ("RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade", None, "buildingAr", "buildingUse", "dong"),
+}
+RTMS_BASE = "https://apis.data.go.kr/1613000/"
+
+
+class NotApproved(Exception):
+    pass
+
+
+def fetch_rtms(kind: str, lawd_cd: str, ymd: str) -> list[dict]:
+    path, name_f, area_f, sub_f, _ = RTMS[kind]
     rows, page = [], 1
     while True:
-        raw = http_get(TRADE_URL, {
-            "serviceKey": SERVICE_KEY, "LAWD_CD": lawd_cd, "DEAL_YMD": ymd,
-            "pageNo": page, "numOfRows": 1000,
-        })
-        root = ET.fromstring(raw)
-        code = root.findtext(".//resultCode") or ""
-        if code not in ("00", "000"):
-            print(f"  [{lawd_cd} {ymd}] 오류 {code}: {root.findtext('.//resultMsg')}")
+        try:
+            raw = http_get(RTMS_BASE + path, {
+                "serviceKey": SERVICE_KEY, "LAWD_CD": lawd_cd, "DEAL_YMD": ymd,
+                "pageNo": page, "numOfRows": 1000,
+            }, tries=2)
+        except Exception as exc:
+            if "403" in str(exc) or "401" in str(exc):
+                raise NotApproved(str(exc))
+            print(f"  [{kind} {lawd_cd} {ymd}] 실패: {exc}")
+            break
+        try:
+            root = ET.fromstring(raw)
+        except ET.ParseError:
+            raise NotApproved(raw[:120].decode("utf-8", "ignore"))
+        code = (root.findtext(".//resultCode") or root.findtext(".//returnReasonCode") or "").strip()
+        if code not in ("00", "000", "03"):
+            msg = root.findtext(".//resultMsg") or root.findtext(".//returnAuthMsg") or ""
+            if code in ("20", "22", "30", "31", "32") or "SERVICE" in msg.upper():
+                raise NotApproved(f"{code} {msg}")
+            print(f"  [{kind} {lawd_cd} {ymd}] 오류 {code}: {msg}")
             break
         items = root.findall(".//item")
         for it in items:
             if (it.findtext("cdealType") or "").strip():  # 해제된 거래 제외
                 continue
             rows.append({
-                "apt": (it.findtext("aptNm") or "").strip(),
+                "kind": kind,
+                "name": (it.findtext(name_f) or "").strip() if name_f else "",
                 "dong": (it.findtext("umdNm") or "").strip(),
                 "jibun": (it.findtext("jibun") or "").strip(),
-                "area": to_float(it.findtext("excluUseAr")),
+                "area": to_float(it.findtext(area_f)),
                 "price": to_int(it.findtext("dealAmount")),  # 만원
                 "floor": to_int(it.findtext("floor")),
                 "built": to_int(it.findtext("buildYear")),
-                "date": f"{it.findtext('dealYear')}-{int(to_int(it.findtext('dealMonth'))):02d}-{int(to_int(it.findtext('dealDay'))):02d}",
+                "sub": (it.findtext(sub_f) or "").strip() if sub_f else "",
+                "date": f"{it.findtext('dealYear')}-{to_int(it.findtext('dealMonth')):02d}-{to_int(it.findtext('dealDay')):02d}",
             })
         total = to_int(root.findtext(".//totalCount"))
         if page * 1000 >= total or not items:
@@ -112,131 +158,340 @@ def area_band(area: float) -> str:
     return "대형(40평+)"
 
 
-def summarize(region: dict, rows: list[dict]) -> list[dict]:
-    complexes: dict[tuple, dict] = {}
+def summarize_complexes(region: str, rows: list[dict]) -> list[dict]:
+    groups: dict[tuple, list[dict]] = {}
     for r in rows:
-        key = (r["dong"], r["apt"], r["jibun"])
-        c = complexes.setdefault(key, {
-            "region": region["name"], "dong": r["dong"], "apt": r["apt"],
-            "jibun": r["jibun"], "built": r["built"], "trades": [],
-        })
-        c["trades"].append(r)
-
-    result = []
-    for c in complexes.values():
-        trades = sorted(c["trades"], key=lambda t: t["date"], reverse=True)
+        groups.setdefault((r["kind"], r["dong"], r["name"], r["jibun"]), []).append(r)
+    out = []
+    for (kind, dong, name, jibun), trades in groups.items():
+        trades.sort(key=lambda t: t["date"], reverse=True)
         bands: dict[str, list[dict]] = {}
         for t in trades:
             bands.setdefault(area_band(t["area"]), []).append(t)
-        band_stats = []
+        stats = []
         for band, ts in bands.items():
             prices = [t["price"] for t in ts]
-            per_pyeong = [t["price"] / (t["area"] / 3.3058) for t in ts if t["area"]]
-            band_stats.append({
-                "band": band,
-                "count": len(ts),
-                "median": int(statistics.median(prices)),
-                "min": min(prices),
-                "max": max(prices),
-                "perPyeong": int(statistics.median(per_pyeong)) if per_pyeong else 0,
-                "latest": ts[0],
+            pp = [t["price"] / (t["area"] / PYEONG) for t in ts if t["area"]]
+            stats.append({
+                "band": band, "count": len(ts), "median": int(statistics.median(prices)),
+                "min": min(prices), "max": max(prices),
+                "perPyeong": int(statistics.median(pp)) if pp else 0,
+                "area": round(statistics.median([t["area"] for t in ts]), 1),
             })
-        band_stats.sort(key=lambda b: -b["count"])
-        result.append({
-            "region": c["region"], "dong": c["dong"], "apt": c["apt"],
-            "jibun": c["jibun"], "built": c["built"],
-            "count": len(trades), "bands": band_stats,
-            "recent": trades[:8],
+        stats.sort(key=lambda b: -b["count"])
+        out.append({
+            "type": kind, "region": region, "dong": dong, "apt": name, "jibun": jibun,
+            "built": trades[0]["built"], "count": len(trades), "bands": stats,
+            "recent": [{k: t[k] for k in ("date", "area", "floor", "price")} for t in trades[:8]],
         })
-    return result
+    return out
 
 
-# ---------------------------------------------------------------- 좌표 변환
-def load_json(path: Path, default):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return default
+def summarize_dongs(region: str, rows: list[dict]) -> list[dict]:
+    groups: dict[tuple, list[dict]] = {}
+    for r in rows:
+        groups.setdefault((r["kind"], r["dong"]), []).append(r)
+    out = []
+    for (kind, dong), ts in groups.items():
+        pp = [t["price"] / (t["area"] / PYEONG) for t in ts if t["area"]]
+        subs: dict[str, int] = {}
+        for t in ts:
+            if t["sub"]:
+                subs[t["sub"]] = subs.get(t["sub"], 0) + 1
+        out.append({
+            "type": kind, "region": region, "dong": dong, "count": len(ts),
+            "medianPrice": int(statistics.median([t["price"] for t in ts])),
+            "perPyeong": int(statistics.median(pp)) if pp else 0,
+            "subs": sorted(subs, key=lambda k: -subs[k])[:3],
+        })
+    out.sort(key=lambda d: -d["count"])
+    return out
 
 
-def geocode(query: str, cache: dict):
-    if query in cache:
-        return cache[query]
+# ---------------------------------------------------------------- 좌표
+GEO_CACHE: dict = {}
+GEO_BUDGET = [CONFIG.get("geocodeBudgetPerRun", 900)]
+
+
+def geocode(query: str):
+    if query in GEO_CACHE:
+        return GEO_CACHE[query]
+    if GEO_BUDGET[0] <= 0:
+        return None
+    GEO_BUDGET[0] -= 1
     time.sleep(1.1)  # Nominatim 이용 규칙: 초당 1회 이하
     try:
-        raw = http_get(NOMINATIM_URL, {
+        raw = http_get("https://nominatim.openstreetmap.org/search", {
             "q": query, "format": "json", "limit": 1, "countrycodes": "kr",
-        }, timeout=20)
+        }, timeout=20, tries=2)
         hits = json.loads(raw)
-        cache[query] = [float(hits[0]["lat"]), float(hits[0]["lon"])] if hits else None
+        GEO_CACHE[query] = [float(hits[0]["lat"]), float(hits[0]["lon"])] if hits else None
     except Exception as exc:
         print(f"  좌표 실패 {query}: {exc}")
-        return None  # 실패는 캐시하지 않고 다음에 재시도
-    return cache[query]
+        return None
+    return GEO_CACHE[query]
 
 
-def attach_coords(complexes: list[dict], regions: dict) -> None:
-    """동 중심 좌표로 먼저 전부 표시하고, 남는 횟수로 단지 정확 위치를 조금씩 채웁니다."""
-    cache_path = DATA_DIR / "geocache.json"
-    cache = load_json(cache_path, {})
-    budget = CONFIG.get("geocodeBudgetPerRun", 400)
+def jitter(base, key: str):
+    h = sum(ord(ch) for ch in key)
+    return base[0] + ((h % 21) - 10) * 0.0006, base[1] + (((h // 21) % 21) - 10) * 0.0007
 
-    def lookup(q: str):
-        nonlocal budget
-        if q in cache:
-            return cache[q]
-        if budget <= 0:
-            return None
-        budget -= 1
-        return geocode(q, cache)
 
-    # 1) 동 중심 좌표 (동 개수만큼만 조회)
+def attach_coords(complexes: list[dict], geo_names: dict) -> None:
+    """동 중심 좌표로 전부 표시한 뒤, 남는 횟수로 거래 많은 단지부터 정확 위치를 채움."""
     for c in complexes:
-        city = regions[c["region"]]["geoName"]
-        c["_dongq"] = f"{city} {c['dong']}"
-        lookup(c["_dongq"])
-    # 2) 거래 많은 단지부터 단지 위치 조회
+        geocode(f"{geo_names[c['region']]} {c['dong']}")
     for c in sorted(complexes, key=lambda x: -x["count"]):
-        city = regions[c["region"]]["geoName"]
-        exact = lookup(f"{city} {c['dong']} {c['apt']}")
-        dong = cache.get(c.pop("_dongq"))
+        city = geo_names[c["region"]]
+        exact = geocode(f"{city} {c['dong']} {c['apt']}") if c["apt"] else None
+        dong = GEO_CACHE.get(f"{city} {c['dong']}")
         if exact:
             c["lat"], c["lng"], c["approx"] = exact[0], exact[1], False
         elif dong:
-            # 같은 동 단지가 한 점에 겹치지 않게 이름 기준으로 살짝 흩어 놓음
-            h = sum(ord(ch) for ch in c["apt"])
-            c["lat"] = dong[0] + ((h % 21) - 10) * 0.0006
-            c["lng"] = dong[1] + (((h // 21) % 21) - 10) * 0.0007
+            c["lat"], c["lng"] = jitter(dong, c["apt"] + c["type"])
             c["approx"] = True
         else:
             c["lat"] = c["lng"] = None
-    cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
 
 
-# ---------------------------------------------------------------- 온비드 공매
-def fetch_onbid() -> list[dict]:
+# ================================================================ 2. 법원경매
+COURT_BASE = "https://www.courtauction.go.kr"
+SEARCH_KEYS = (
+    "rletDspslSpcCondCd", "bidDvsCd", "mvprpRletDvsCd", "cortAuctnSrchCondCd",
+    "rprsAdongSdCd", "rprsAdongSggCd", "rprsAdongEmdCd", "rdnmSdCd", "rdnmSggCd", "rdnmNo",
+    "mvprpDspslPlcAdongSdCd", "mvprpDspslPlcAdongSggCd", "mvprpDspslPlcAdongEmdCd",
+    "rdDspslPlcAdongSdCd", "rdDspslPlcAdongSggCd", "rdDspslPlcAdongEmdCd",
+    "cortOfcCd", "jdbnCd", "execrOfcDvsCd",
+    "lclDspslGdsLstUsgCd", "mclDspslGdsLstUsgCd", "sclDspslGdsLstUsgCd", "cortAuctnMbrsId",
+    "aeeEvlAmtMin", "aeeEvlAmtMax", "rletLwsDspslPrcMin", "rletLwsDspslPrcMax",
+    "mvprpLwsDspslPrcMin", "mvprpLwsDspslPrcMax", "lwsDspslPrcRateMin", "lwsDspslPrcRateMax",
+    "flbdNcntMin", "flbdNcntMax", "objctArDtsMin", "objctArDtsMax",
+    "mvprpArtclKndCd", "mvprpArtclNm", "mvprpAtchmPlcTypCd", "notifyLoc",
+    "lafjOrderBy", "pgmId", "csNo", "cortStDvs", "statNum", "bidBgngYmd", "bidEndYmd",
+)
+SCLS_TYPE = {"20101": "단독", "20102": "단독", "20103": "단독", "20104": "아파트",
+             "20105": "연립", "20106": "다세대", "20107": "다세대", "20108": "다세대", "20110": "오피스텔"}
+SCLS_PREFIX = [("101", "토지"), ("211", "상가"), ("212", "상가"), ("221", "공장")]
+RISK_WORDS = [  # (표시명, 찾을 단어들, 가중치) — 화면 체크리스트와 같은 가중치
+    ("선순위 임차인·인수 권리", ["대항력", "인수", "선순위"], 35),
+    ("유치권", ["유치권"], 20),
+    ("법정지상권", ["법정지상권"], 20),
+    ("지분 매각", ["지분"], 15),
+    ("대지권 미등기·토지별도등기", ["대지권미등기", "대지권 미등기", "토지별도등기", "대지권없음"], 10),
+    ("재매각", ["재매각"], 10),
+    ("위반건축물", ["위반건축물"], 5),
+]
+
+
+class CourtSession:
+    def __init__(self):
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
+        self.calls = 0
+        self.max_calls = CONFIG.get("courtMaxCallsPerRun", 120)
+
+    def warm(self):
+        req = urllib.request.Request(f"{COURT_BASE}/pgj/index.on", headers={
+            "User-Agent": BROWSER_UA, "Accept-Language": "ko-KR,ko;q=0.9"})
+        with self.opener.open(req, timeout=30) as r:
+            r.read()
+
+    def search(self, page: int, sido: str, sgg: str) -> dict:
+        if self.calls >= self.max_calls:
+            raise RuntimeError("하루 요청 한도 도달")
+        self.calls += 1
+        time.sleep(random.uniform(3, 6))  # 사이트에 부담을 주지 않도록 천천히
+        cond = {k: "" for k in SEARCH_KEYS}
+        cond.update({"cortAuctnSrchCondCd": "0004601", "notifyLoc": "Y", "pgmId": "PGJ151M01",
+                     "rprsAdongSdCd": sido, "rprsAdongSggCd": sgg})
+        body = json.dumps({
+            "dma_pageInfo": {"pageNo": str(page), "pageSize": "40", "bfPageNo": "", "startRowNo": "",
+                             "totalCnt": "", "totalYn": "Y" if page == 1 else "N"},
+            "dma_srchGdsDtlSrchInfo": cond,
+        }).encode()
+        req = urllib.request.Request(f"{COURT_BASE}/pgj/pgjsearch/searchControllerMain.on", data=body, headers={
+            "User-Agent": BROWSER_UA, "Accept-Language": "ko-KR,ko;q=0.9",
+            "Content-Type": "application/json;charset=UTF-8", "Accept": "application/json, text/plain, */*",
+            "Referer": f"{COURT_BASE}/pgj/index.on", "Origin": COURT_BASE, "X-Requested-With": "XMLHttpRequest",
+        })
+        with self.opener.open(req, timeout=30) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        if not isinstance(data.get("data"), dict) or "dlt_srchResult" not in data["data"]:
+            raise RuntimeError(f"응답 형식이 다름(차단 의심): {str(data)[:150]}")
+        return data["data"]
+
+
+_TRANSFORMER = []
+
+
+def katec_to_wgs84(x, y):
+    if not x or not y:
+        return None
+    if not _TRANSFORMER:
+        try:
+            from pyproj import Transformer
+            _TRANSFORMER.append(Transformer.from_crs(
+                "+proj=tmerc +lat_0=38 +lon_0=128 +k=0.9999 +x_0=400000 +y_0=600000 +ellps=bessel "
+                "+units=m +towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43", "EPSG:4326", always_xy=True))
+        except Exception:
+            _TRANSFORMER.append(None)
+    if not _TRANSFORMER[0]:
+        return None
+    try:
+        lon, lat = _TRANSFORMER[0].transform(float(x), float(y))
+    except Exception:
+        return None
+    return [round(lat, 6), round(lon, 6)] if 33 < lat < 39 and 124 < lon < 132 else None
+
+
+def classify(scls: str, usg: str) -> str:
+    s = (scls or "").strip()
+    if s in SCLS_TYPE:
+        return SCLS_TYPE[s]
+    for p, t in SCLS_PREFIX:
+        if s.startswith(p):
+            return t
+    usg = usg or ""
+    for word, t in [("아파트형공장", "상가"), ("아파트", "아파트"), ("오피스텔", "오피스텔"), ("다세대", "다세대"),
+                    ("연립", "연립"), ("단독", "단독"), ("다가구", "단독"), ("근린", "상가"), ("상가", "상가"),
+                    ("토지", "토지"), ("대지", "토지"), ("임야", "토지"), ("공장", "공장")]:
+        if word in usg and "," not in usg:
+            return t
+    return "기타"
+
+
+def court_rows(sess: CourtSession, lawd: str) -> list[dict]:
+    """시군구 필터 형식을 몰라 5자리 → 3자리 순서로 시도하고, 응답 코드로 맞는지 확인."""
+    sido = lawd[:2]
+    for sgg in (lawd, lawd[2:]):
+        try:
+            first = sess.search(1, sido, sgg)
+        except Exception as exc:
+            print(f"  경매 {lawd}({sgg}) 실패: {exc}")
+            continue
+        rows = first.get("dlt_srchResult") or []
+        total = to_int((first.get("dma_pageInfo") or {}).get("totalCnt"))
+        if rows and all(str(r.get("srchHjguSiguCd", "")).startswith(lawd) for r in rows):
+            print(f"  경매 {lawd}: 시군구 코드 형식 '{sgg}' 사용, 총 {total}건")
+            for page in range(2, min((total + 39) // 40, CONFIG.get("courtMaxPagesPerRegion", 15)) + 1):
+                rows += sess.search(page, sido, sgg).get("dlt_srchResult") or []
+            return rows
+        print(f"  경매 {lawd}({sgg}): {total}건, 지역 불일치 → 다른 형식 시도")
+    return []
+
+
+def build_auction_item(r: dict, region: str) -> dict:
+    area = 0.0
+    m = re.search(r"([\d.]+)\s*㎡", f"{r.get('areaList', '')} {r.get('pjbBuldList', '')}")
+    if m:
+        area = to_float(m.group(1))
+    appraisal = to_int(r.get("gamevalAmt")) / 10000
+    minimum = (to_int(r.get("notifyMinmaePrice1")) or to_int(r.get("minmaePrice"))) / 10000
+    note = " ".join(str(r.get(k, "") or "") for k in ("mulBigo", "maejibun"))
+    # "인수되는 권리 없음"처럼 부정 문장은 위험 신호에서 뺌
+    clauses = [c for c in re.split(r"[,.\n/;]", note) if not re.search(r"없음|없다|없는|해당\s*없", c)]
+    risks = [(n, w) for n, words, w in RISK_WORDS if any(x in c for c in clauses for x in words)]
+    fails = to_int(r.get("yuchalCnt"))
+    return {
+        "case": r.get("srnSaNo", ""), "court": r.get("jiwonNm", ""), "itemNo": str(r.get("maemulSer", "") or ""),
+        "type": classify(r.get("sclsUtilCd", ""), r.get("dspslUsgNm", "")), "usage": r.get("dspslUsgNm", ""),
+        "region": region, "dong": r.get("hjguDong", ""), "building": r.get("buldNm", ""),
+        "address": r.get("printSt") or r.get("convAddr", ""), "area": area,
+        "appraisal": round(appraisal), "minPrice": round(minimum), "fails": fails,
+        "rate": round(minimum / appraisal, 3) if appraisal else 0,
+        "saleDate": str(r.get("maeGiil", "") or ""), "note": str(r.get("mulBigo", "") or "")[:300],
+        "risks": [n for n, _ in risks],
+        "riskScore": min(100, sum(w for _, w in risks) + (5 if fails >= 3 else 0)),
+        "coord": katec_to_wgs84(r.get("xCordi"), r.get("yCordi")),
+    }
+
+
+def norm(s: str) -> str:
+    return re.sub(r"[\s()（）\-·.]|아파트|APT|apt|단지|\d+차", "", s or "")
+
+
+def match_market(item: dict, complexes: list[dict]) -> None:
+    """같은 동·비슷한 이름 단지의 실거래로 시세 추정 → 예상 수익률 (기본 비용 가정)."""
+    kind_map = {"아파트": "아파트", "연립": "연립다세대", "다세대": "연립다세대", "오피스텔": "오피스텔"}
+    kind = kind_map.get(item["type"])
+    item["market"] = None
+    if not kind or not item["minPrice"]:
+        return
+    b = norm(item["building"])
+    best = None
+    for c in complexes:
+        if c["type"] == kind and c["region"] == item["region"] and c["dong"] == item["dong"]:
+            a = norm(c["apt"])
+            if a and b and (a in b or b in a):
+                best = c
+                break
+    if not best:
+        return
+    if item["area"]:
+        band = min(best["bands"], key=lambda x: abs(x["area"] - item["area"]))
+        market = band["median"] if abs(band["area"] - item["area"]) <= 5 else band["perPyeong"] * item["area"] / PYEONG
+    else:
+        band = best["bands"][0]
+        market = band["median"]
+    bid = item["minPrice"]
+    tax_rate = 0.011 if bid <= 60000 else 0.022 if bid <= 90000 else 0.033
+    loan = bid * 0.7
+    cost = bid * (1 + tax_rate + 0.005) + 300 + 500 + loan * 0.045  # 취득세·법무비·명도·수리·1년 이자
+    profit = market * (1 - 0.005) - cost
+    item.update({
+        "market": round(market), "marketFrom": f"{best['apt']} {band['band']} 실거래 {band['count']}건",
+        "profit": round(profit), "roi": round(profit / cost, 3),
+        "roe": round(profit / (cost - loan), 3) if cost > loan else None,
+    })
+
+
+def fetch_court(complexes: list[dict], geo_names: dict) -> list[dict] | None:
+    sess = CourtSession()
+    try:
+        sess.warm()
+    except Exception as exc:
+        print(f"법원경매 접속 실패: {exc}")
+        return None
+    items = []
+    for region in CONFIG["regions"]:
+        for lawd in region["lawdCd"]:
+            try:
+                rows = court_rows(sess, lawd)
+            except Exception as exc:
+                print(f"  경매 {lawd} 중단: {exc}")
+                rows = []
+            items += [build_auction_item(r, region["name"]) for r in rows]
+    seen, uniq = set(), []
+    for it in items:
+        key = (it["court"], it["case"], it["itemNo"])
+        if key not in seen:
+            seen.add(key)
+            uniq.append(it)
+    for it in uniq:
+        match_market(it, complexes)
+        if not it["coord"]:
+            q = f"{geo_names[it['region']]} {it['dong']}"
+            base = GEO_CACHE.get(q) or geocode(q)
+            if base:
+                it["coord"] = list(jitter(base, it["case"] + it["itemNo"]))
+                it["approx"] = True
+    print(f"법원경매: {len(uniq)}건 (요청 {sess.calls}회)")
+    return uniq
+
+
+# ================================================================ 3. 온비드
+def fetch_onbid(cltr_type: str, region_filter: bool) -> list[dict]:
     today = date.today()
+    op = CONFIG.get("onbidOperation") or "getPbancList2"
     params = {
-        "serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 200, "resultType": "json",
-        "cltrTypeCd": "0001",  # 부동산
-        "prptDivCd": CONFIG.get("onbidPrptDivCd", "0001,0002,0003,0004,0005,0006,0007,0008,0010,0011"),
+        "serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 300, "resultType": "json",
+        "cltrTypeCd": cltr_type, "prptDivCd": CONFIG.get("onbidPrptDivCd"),
         "opbdDtStart": today.strftime("%Y%m%d"),
         "opbdDtEnd": (today + timedelta(days=60)).strftime("%Y%m%d"),
     }
-    # 공식 문서에 세부 경로가 안 나와 있어 후보 경로를 차례로 시도합니다.
-    base = "https://apis.data.go.kr/B010003/OnbidPbancListSrvc2"
-    candidates = [CONFIG.get("onbidOperation")] if CONFIG.get("onbidOperation") else []
-    candidates += ["getOnbidPbancList2", "getOnbidPbancList", "getPbancList", "getPbancList2"]
-    data = None
-    for op in candidates:
-        try:
-            raw = http_get(f"{base}/{op}", params)
-            data = json.loads(raw)
-            print(f"  온비드 경로 사용: {op}")
-            break
-        except Exception as exc:
-            print(f"  온비드 경로 {op} 실패: {str(exc)[:120]}")
-    if data is None:
+    try:
+        data = json.loads(http_get(f"https://apis.data.go.kr/B010003/OnbidPbancListSrvc2/{op}", params))
+    except Exception as exc:
+        print(f"  온비드({cltr_type}) 실패: {exc}")
         return []
     body = data.get("response", data).get("body", {}) if isinstance(data, dict) else {}
     items = body.get("items", [])
@@ -244,46 +499,66 @@ def fetch_onbid() -> list[dict]:
         items = items.get("item", [])
     if isinstance(items, dict):
         items = [items]
-    keywords = [r["name"] for r in CONFIG["regions"]]
+    keywords = [r["name"].replace("시", "") for r in CONFIG["regions"]]
     out = []
     for it in items:
-        text = json.dumps(it, ensure_ascii=False)
-        if it.get("dspsMthodCd") not in (None, "0001"):  # 매각만 (임대 제외)
+        if it.get("dspsMthodCd") not in (None, "0001"):  # 매각만
             continue
-        if any(k.replace("시", "") in text for k in keywords):
-            out.append(it)
-    print(f"  온비드: 전체 {len(items)}건 중 관심지역 {len(out)}건")
+        if region_filter and not any(k in json.dumps(it, ensure_ascii=False) for k in keywords):
+            continue
+        it["cltrType"] = {"0001": "부동산", "0002": "자동차", "0003": "동산"}.get(cltr_type, cltr_type)
+        out.append(it)
+    print(f"  온비드({cltr_type}): 전체 {len(items)}건 중 {len(out)}건")
     return out
 
 
-# ---------------------------------------------------------------- 실행
+# ================================================================ 실행
 def main() -> int:
     if not SERVICE_KEY:
         print("DATA_GO_KR_KEY 가 없습니다. GitHub Secrets 에 등록했는지 확인하세요.")
         return 1
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    regions = {r["name"]: r for r in CONFIG["regions"]}
+    GEO_CACHE.update(load_json(DATA_DIR / "geocache.json", {}))
+    geo_names = {r["name"]: r["geoName"] for r in CONFIG["regions"]}
 
-    all_complexes = []
-    for region in CONFIG["regions"]:
-        rows = []
-        for ymd in recent_months(CONFIG.get("months", 6)):
-            for code in region["lawdCd"]:
-                rows += fetch_trades(code, ymd)
-        print(f"{region['name']}: 거래 {len(rows)}건")
-        all_complexes += summarize(region, rows)
+    complexes, dongs, status = [], [], {}
+    for kind, spec in RTMS.items():
+        approved = True
+        for region in CONFIG["regions"]:
+            rows = []
+            try:
+                for ymd in recent_months(CONFIG.get("months", 6)):
+                    for code in region["lawdCd"]:
+                        rows += fetch_rtms(kind, code, ymd)
+            except NotApproved as exc:
+                print(f"{kind}: 활용신청 안 됨 → 건너뜀 ({str(exc)[:80]})")
+                approved = False
+                break
+            print(f"{kind} {region['name']}: {len(rows)}건")
+            if spec[4] == "complex":
+                complexes += summarize_complexes(region["name"], rows)
+            else:
+                dongs += summarize_dongs(region["name"], rows)
+        status[kind] = "ok" if approved else "미신청"
 
-    attach_coords(all_complexes, regions)
-    (DATA_DIR / "trades.json").write_text(json.dumps({
-        "updated": date.today().isoformat(),
-        "months": CONFIG.get("months", 6),
-        "complexes": all_complexes,
-    }, ensure_ascii=False), encoding="utf-8")
+    attach_coords(complexes, geo_names)
+    save_json("trades.json", {
+        "updated": date.today().isoformat(), "months": CONFIG.get("months", 6),
+        "status": status, "complexes": complexes, "dongs": dongs,
+    })
 
-    onbid = fetch_onbid()
-    (DATA_DIR / "onbid.json").write_text(json.dumps({
-        "updated": date.today().isoformat(), "items": onbid,
-    }, ensure_ascii=False), encoding="utf-8")
+    auction = fetch_court(complexes, geo_names)
+    if auction:
+        save_json("auction.json", {"updated": date.today().isoformat(), "items": auction})
+    elif not (DATA_DIR / "auction.json").exists():
+        save_json("auction.json", {"updated": date.today().isoformat(), "items": [], "error": True})
+    else:
+        print("법원경매: 이번에는 새 데이터를 못 받아 이전 데이터를 유지합니다.")
+
+    onbid = fetch_onbid("0001", True) + fetch_onbid("0002", False) + fetch_onbid("0003", False)
+    save_json("onbid.json", {"updated": date.today().isoformat(), "items": onbid})
+
+    (DATA_DIR / "geocache.json").write_text(json.dumps(GEO_CACHE, ensure_ascii=False), encoding="utf-8")
     print("완료")
     return 0
 
