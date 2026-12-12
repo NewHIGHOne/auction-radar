@@ -139,6 +139,12 @@
       <option value="50000:70000">5억~7억</option>
       <option value="70000:1e9">7억 이상</option>
     </select>
+    <select id="mSort">
+      <option value="count">거래 많은 순</option>
+      <option value="jr">전세가율 높은 순 (갭 적음)</option>
+      <option value="wy">월세 수익률 높은 순</option>
+      <option value="pp">평당가 낮은 순</option>
+    </select>
   </div>
   <div id="map"></div>
   <div class="muted" style="margin-top:6px">경매(숫자=유찰): <span style="color:#2fb36d">■</span>실거주 <span style="color:#3d8bfd">■</span>투자 <span style="color:#a855f7">■</span>둘 다 <span style="color:#e5484d">■</span>위험 <span style="color:#6b7280">■</span>관망 <span style="color:#3f6b50">■</span><span style="color:#3c5378">■</span>시세 없음 · <span style="color:#14b8a6">●</span>공매 · 원 색: <span class="good">●</span> 평당가 낮음 → <span class="warn">●</span> → <span class="bad">●</span> 높음 (같은 종류 안 비교)</div>
@@ -373,11 +379,16 @@ function renderMap() {
   }
   if (bounds.length && (region || q || !window._fitted)) { map.fitBounds(bounds, { padding: [20, 20], maxZoom: 15 }); window._fitted = true; }
 
-  const list = shown.slice().sort((a, b) => b.count - a.count).slice(0, 50);
+  const best = (c, k) => Math.max(-1, ...rentStats(c).map(r => r[k] ?? -1));
+  const ms = $("mSort").value;
+  const sorter = { count: (a, b) => b.count - a.count, jr: (a, b) => best(b, "jr") - best(a, "jr"), wy: (a, b) => best(b, "wy") - best(a, "wy"),
+    pp: (a, b) => (a.bands[0]?.perPyeong || 9e9) - (b.bands[0]?.perPyeong || 9e9) }[ms];
+  const list = shown.filter(c => ms === "count" || ms === "pp" || best(c, ms) > 0).sort(sorter).slice(0, 50);
   $("complexList").innerHTML = list.length ? list.map(c => {
     const b = c.bands[0];
     return `<div class="item"><span class="tag">${esc(c.type)}</span> <b>${esc(c.apt)}</b> <span class="muted">${esc(c.region)} ${esc(c.dong)} · ${c.built || "?"}년</span><br>
       ${b ? `${b.band} 중간값 <b>${won(b.median)}</b> · 평당 ${won(b.perPyeong)} · ${c.count}건` : ""}
+      ${rentStats(c).length ? `<br><span class="muted">${rentStats(c).slice(0, 2).map(rentLine).join("<br>")}</span>` : ""}
       <div class="btns"><button class="act" onclick="useMarket(${b ? b.median : 0}, '${esc(c.apt + " " + (b ? b.band : ""))}')">이 시세로 계산</button></div></div>`;
   }).join("") : `<div class="muted">표시할 거래가 없습니다. 위에서 종류를 골라 보세요.</div>`;
 }
@@ -401,9 +412,21 @@ function onbidCoord(o) {
               loose.reduce((s, p) => s + p[1], 0) / loose.length + ((h % 5) - 2) * 0.0004];
   return o._coord;
 }
+// 같은 평형대 매매가 대비 전세가율·월세 수익률 (월세×12 ÷ (매매가 − 월세 보증금))
+function rentStats(c) {
+  if (c._rs !== undefined) return c._rs;
+  const out = (c.rents || []).map(r => {
+    const b = c.bands.find(x => x.band === r.band); if (!b) return null;
+    return { band: r.band, price: b.median, jeonse: r.jeonse, wolDep: r.wolDep, wolRent: r.wolRent,
+      jr: r.jeonse ? r.jeonse / b.median : null,
+      wy: r.wolRent && b.median > (r.wolDep || 0) ? r.wolRent * 12 / (b.median - (r.wolDep || 0)) : null };
+  }).filter(Boolean);
+  return c._rs = out;
+}
+const rentLine = (r) => `${r.band}: ${r.jeonse ? `전세 ${won(r.jeonse)} (<b>${pct(r.jr)}</b>, 갭 ${won(r.price - r.jeonse)})` : ""}${r.jeonse && r.wolRent ? " · " : ""}${r.wolRent ? `월세 ${won(r.wolDep)}/${r.wolRent}만 (연 <b>${pct(r.wy)}</b>)` : ""}`;
 function complexPopup(c) {
   const bands = c.bands.map(b => `${b.band}: <b>${won(b.median)}</b> (${b.count}건)`).join("<br>") +
-    (c.rents?.length ? "<br><span style='color:#888'>전월세</span><br>" + c.rents.map(r => `${r.band}: ${r.jeonse ? `전세 <b>${won(r.jeonse)}</b>` : ""}${r.jeonse && r.wolRent ? " · " : ""}${r.wolRent ? `월세 ${won(r.wolDep)}/<b>${r.wolRent}만</b>` : ""}`).join("<br>") : "");
+    (rentStats(c).length ? "<br><span style='color:#888'>전월세 (매매가 대비)</span><br>" + rentStats(c).map(rentLine).join("<br>") : "");
   const recent = c.recent.slice(0, 4).map(t => `${t.date} ${t.area}㎡ ${t.floor}층 ${won(t.price)}`).join("<br>");
   return `<b>${esc(c.apt)}</b> <span style="color:#888">${esc(c.type)}</span><br><span style="color:#888">${esc(c.region)} ${esc(c.dong)} ${esc(c.jibun)} · ${c.built || "?"}년${c.approx ? " · 위치 근사" : ""}</span><br>${bands}<br><br><span style="color:#888">최근 거래</span><br>${recent}<br>
     <button onclick="useMarket(${c.bands[0]?.median || 0}, '${esc(c.apt + " " + (c.bands[0]?.band || ""))}')">이 시세로 계산</button>`;
@@ -458,6 +481,7 @@ window.resetCalc = () => {
   $("calcTarget").style.display = "none"; calc(); risk();
 };
 $("region").onchange = () => { renderMap(); renderDongs(); };
+$("mSort").onchange = renderMap;
 $("mPrice").onchange = () => { window._fitted = false; renderMap(); renderDongs(); };
 $("search").oninput = () => { clearTimeout(window._t); window._t = setTimeout(renderMap, 250); };
 
