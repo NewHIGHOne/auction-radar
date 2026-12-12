@@ -449,6 +449,7 @@ calc(); risk();
 function parseRegistry(text) {
   const BASE = ["근저당권", "저당권", "가압류", "압류", "담보가등기", "경매개시결정"];
   const RIGHTS = [  // [찾을 단어, 표시명, 말소기준 후보인가, 선순위면 인수 위험, 날짜 무관 위험]
+    ["강제경매", "경매개시결정", true], ["임의경매", "경매개시결정", true],
     ["근저당권설정", "근저당권", true], ["근저당권", "근저당권", true], ["저당권설정", "저당권", true],
     ["가압류", "가압류", true], ["압류", "압류", true], ["담보가등기", "담보가등기", true],
     ["강제경매개시결정", "경매개시결정", true], ["임의경매개시결정", "경매개시결정", true], ["경매개시결정", "경매개시결정", true],
@@ -458,7 +459,9 @@ function parseRegistry(text) {
     ["지상권설정", "지상권", false, true], ["지상권", "지상권", false, true], ["지역권", "지역권", false, true],
     ["환매특약", "환매특약", false, true, true], ["예고등기", "예고등기", false, true, true], ["신탁", "신탁", false, true, true],
   ];
-  const dateRe = /(\d{4})\s*[년.\-\/]\s*(\d{1,2})\s*[월.\-\/]\s*(\d{1,2})/;
+  // 2024년11월29일, 2024.11.29, 탱크옥션식 24-11-29 모두 인식
+  const dateRe = /(\d{4}|\d{2})\s*[년.\-\/]\s*(\d{1,2})\s*[월.\-\/]\s*(\d{1,2})/;
+  const toDate = (m) => m ? `${m[1].length === 2 ? "20" + m[1] : m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : null;
   const lines = text.replace(/\r/g, "").split("\n").map(s => s.replace(/\s+/g, " ").trim()).filter(Boolean);
   const found = [], cancelRefs = [];
   let section = "갑구";
@@ -475,18 +478,27 @@ function parseRegistry(text) {
     }
     const hit = RIGHTS.find(r => compact.includes(r[0]));
     if (!hit) return;
-    const m = line.match(dateRe) || (lines[i + 1] || "").match(dateRe);
-    const date = m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : null;
-    found.push({ name: hit[1], date, section, no, base: !!hit[2], seniorRisk: !!hit[3], always: !!hit[4], line });
+    // 날짜는 같은 줄 → 바로 위 → 바로 아래 → 두 줄 위 순서로 찾음 (표가 여러 줄로 읽히는 경우)
+    const m = [line, lines[i - 1], lines[i + 1], lines[i - 2]].map(l => (l || "").match(dateRe)).find(Boolean);
+    // 탱크옥션식 "갑(7)" / "을(3)" 표시로 구분·번호 보정
+    const near = [line, lines[i - 1] || "", lines[i + 1] || ""].join(" ");
+    const tag = near.match(/(갑|을)\s*[(（]\s*(\d+)/);
+    const sec = tag ? (tag[1] === "을" ? "을구" : "갑구") : section;
+    const num = tag ? tag[2] : no;
+    // 사이트가 이미 판단해 둔 "소멸/인수/말소기준" 글자가 있으면 그대로 활용
+    const siteSays = /말소기준/.test(near) ? "base" : /인수/.test(near) ? "keep" : /소멸/.test(near) ? "gone" : null;
+    found.push({ name: hit[1], date: toDate(m), section: sec, no: num, base: !!hit[2], seniorRisk: !!hit[3], always: !!hit[4], siteSays, line });
   });
   found.forEach(f => { f.cancelled = cancelRefs.some(c => c.no && c.section === f.section && c.no === f.no); });
   const live = found.filter(f => !f.cancelled);
   const bases = live.filter(f => f.base && f.date).sort((a, b) => a.date.localeCompare(b.date));
-  const baseRight = bases[0] || null;
+  const baseRight = live.find(f => f.siteSays === "base") || bases[0] || null;
   live.forEach(f => {
     if (f.always) f.status = "인수 위험 (날짜 무관)";
     else if (!baseRight) f.status = "판단 불가";
     else if (f === baseRight) f.status = "말소기준권리";
+    else if (f.siteSays === "keep") f.status = "인수 위험 (사이트 표시)";
+    else if (f.siteSays === "gone") f.status = "말소 예상";
     else if (f.seniorRisk && f.date && f.date < baseRight.date) f.status = "인수 위험 (선순위)";
     else if (f.seniorRisk && !f.date) f.status = "날짜 확인 필요";
     else f.status = "말소 예상";
@@ -495,7 +507,7 @@ function parseRegistry(text) {
     tenant: live.some(f => ["전세권", "임차권", "임차권등기"].includes(f.name) && f.status.startsWith("인수")),
     lien: /유치권/.test(text),
     surface: live.some(f => f.name === "지상권" && f.status.startsWith("인수")) || /법정지상권/.test(text),
-    share: /지분|공유자/.test(text),
+    share: /지분매각|지분경매|공유지분|지분\s*\d+\s*분의|\d+\s*분의\s*\d+/.test(text.replace(/\s/g, "")),
     land: /토지별도등기|대지권\s*미등기|대지권없음/.test(text.replace(/\s/g, "")) ,
     other: live.some(f => ["가처분", "가등기", "환매특약", "예고등기", "신탁"].includes(f.name) && f.status.startsWith("인수")),
   };
