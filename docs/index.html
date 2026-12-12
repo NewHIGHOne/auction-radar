@@ -114,7 +114,7 @@
     <h3>물건 정보</h3>
     <div class="grid">
       <div><label>감정가 (만원)</label><input id="appraisal" type="number" inputmode="numeric" value="30000"></div>
-      <div><label>주변 시세 (만원)</label><input id="market" type="number" inputmode="numeric" value="30000"></div>
+      <div><label>주변 시세 (만원)</label><input id="market" type="number" inputmode="numeric" placeholder="직접 입력"></div>
       <div><label>유찰 횟수</label><input id="fails" type="number" inputmode="numeric" value="1" min="0"></div>
       <div><label>법원 저감률</label>
         <select id="cut"><option value="0.2">20% (대부분 법원)</option><option value="0.3">30% (일부 법원)</option></select></div>
@@ -304,7 +304,13 @@ const findAuction = (key) => auctions.find(a => a.case + a.itemNo === key);
 window.toCalc = (key) => {
   const a = findAuction(key); if (!a) return;
   $("appraisal").value = a.appraisal; $("fails").value = a.fails; $("bid").value = a.minPrice;
-  if (a.market) $("market").value = a.market;
+  // 시세가 없으면 이전 값을 남기지 않고 비워 둠 (엉뚱한 수익률 방지)
+  $("market").value = a.market || "";
+  // 법원마다 저감률이 달라서 실제 최저가로 거꾸로 계산 (평택지원 등은 30%)
+  if (a.fails > 0 && a.appraisal && a.minPrice) {
+    const cut = 1 - Math.pow(a.minPrice / a.appraisal, 1 / a.fails);
+    $("cut").value = cut > 0.25 ? "0.3" : "0.2";
+  }
   $("tax").value = ["토지", "상가", "공장"].includes(a.type) ? "0.046" : a.minPrice <= 60000 ? "0.011" : a.minPrice <= 90000 ? "0.022" : "0.033";
   document.querySelectorAll("#riskChecks input").forEach(c => {
     const word = RISKS[c.dataset.i][2];
@@ -312,6 +318,8 @@ window.toCalc = (key) => {
   });
   $("calcTarget").style.display = "block";
   $("calcTarget").innerHTML = `<h3>${esc(a.building || a.type)}</h3><div class="muted">${esc(a.court)} ${esc(a.case)} · 매각기일 ${ymd(a.saleDate)}${a.market ? "" : "<br>※ 주변 시세는 직접 입력하세요"}</div>`;
+  const extra = a.fails >= 5 ? `<br><span class="bad">⚠ 유찰 ${a.fails}회: 비고에 안 나온 인수 권리·하자가 있는지 매각물건명세서를 꼭 확인하세요.</span>` : "";
+  $("calcTarget").innerHTML += extra;
   calc(); risk(); showTab("calc");
 };
 window.toMap = (key) => {
@@ -339,6 +347,10 @@ const num = (id) => parseFloat($(id).value) || 0;
 
 function calc() {
   const appraisal = num("appraisal"), market = num("market");
+  if (!market) {
+    $("calcResult").innerHTML = `<div class="stat" style="grid-column:1/-1"><div class="muted">주변 시세를 입력하면 수익률이 계산됩니다.</div><div class="muted" style="margin-top:6px">지도·시세 탭에서 같은 단지를 찾아 '이 시세로 계산'을 누르거나, 네이버부동산 등에서 비슷한 물건 가격을 넣으세요.</div></div>`;
+    return;
+  }
   const minPrice = appraisal * Math.pow(1 - num("cut"), num("fails"));
   const bid = $("bid").value ? num("bid") : minPrice;
   const tax = bid * num("tax"), legal = bid * num("legal") / 100, loan = bid * num("ltv") / 100;
@@ -360,7 +372,7 @@ function calc() {
 function risk() {
   let s = 0;
   document.querySelectorAll("#riskChecks input").forEach(c => { if (c.checked) s += RISKS[c.dataset.i][1]; });
-  if (num("fails") >= 3) s += 5;
+  if (num("fails") >= 5) s += 25; else if (num("fails") >= 3) s += 5;
   s = Math.min(s, 100);
   const [label, c] = riskInfo(s), color = { good: "#2fb36d", warn: "#f0a500", bad: "#e5484d" }[c];
   $("riskScore").textContent = s + "%"; $("riskScore").style.color = color;
