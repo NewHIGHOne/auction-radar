@@ -411,6 +411,10 @@ function calc() {
   }
   const minPrice = appraisal * Math.pow(1 - num("cut"), num("fails"));
   const bid = $("bid").value ? num("bid") : minPrice;
+  if (!bid) {  // 감정가·입찰가가 비어 있으면 엉터리 수익률 대신 안내
+    $("calcResult").innerHTML = `<div class="stat" style="grid-column:1/-1"><div class="muted">감정가(또는 입찰가)를 넣으면 계산됩니다.</div><div class="muted" style="margin-top:6px">경매 탭에서 물건의 [계산기로] 버튼을 누르면 감정가·유찰 횟수·최저가가 자동으로 들어옵니다.</div></div>`;
+    return;
+  }
   const tax = bid * num("tax"), legal = bid * num("legal") / 100, loan = bid * num("ltv") / 100;
   const interest = loan * num("rate") / 100 * num("hold") / 12;
   const sellFee = market * num("brokerage") / 100;
