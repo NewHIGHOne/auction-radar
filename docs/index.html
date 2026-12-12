@@ -265,8 +265,10 @@ function auctionPopup(a) {
     감정가 ${won(a.appraisal)} → 최저가 <b>${won(a.minPrice)}</b> (${pct(a.rate)}, 유찰 ${a.fails}회)<br>
     매각기일 ${ymd(a.saleDate)}<br>
     ${a.market ? `시세 ${won(a.market)} · 예상 수익률 <b>${pct(a.roi)}</b><br>` : ""}
-    리스크 ${a.riskScore}% (${rl})${a.approx ? "<br><span style='color:#888'>위치 근사</span>" : ""}<br>
-    <button onclick="toCalc('${esc(a.case + a.itemNo)}')">계산기로 보내기</button>`;
+    리스크 ${a.riskScore}% (${rl})${a.riskScore >= 35 ? " <b style='color:#e5484d'>⚠ 인수 권리 의심</b>" : ""}${a.approx ? "<br><span style='color:#888'>위치 근사</span>" : ""}<br>
+    <button onclick="toCalc('${esc(a.case + a.itemNo)}')">계산기로 보내기</button><br>
+    <button style="background:#262a33" onclick="openWithCase('${esc(a.case)}', 'https://www.courtauction.go.kr')">법원경매 (명세서)</button>
+    <button style="background:#262a33" onclick="openWithCase('${esc(a.case)}', 'https://www.tankauction.com')">탱크옥션 (등기부)</button>`;
 }
 
 // 사건번호를 복사해 두고 사이트를 열어 줌 → 사이트 검색창에 붙여넣기만 하면 됨
