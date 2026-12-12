@@ -3,7 +3,12 @@ name: 데이터 자동 업데이트
 on:
   schedule:
     - cron: "17 18 * * *"   # 매일 새벽 3시 17분 (한국 시간)
-  workflow_dispatch: {}      # 액션 탭에서 수동 실행 버튼
+  workflow_dispatch:         # 액션 탭에서 수동 실행 버튼
+    inputs:
+      court_only:
+        description: "법원경매만 점검"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -22,6 +27,7 @@ jobs:
       - name: 데이터 수집
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          COURT_ONLY: ${{ inputs.court_only }}
         run: python scripts/fetch_data.py
       - name: 변경 사항 저장
         run: |

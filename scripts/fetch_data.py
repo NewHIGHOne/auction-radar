@@ -15,6 +15,7 @@ import re
 import statistics
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -273,13 +274,15 @@ SCLS_TYPE = {"20101": "단독", "20102": "단독", "20103": "단독", "20104": "
              "20105": "연립", "20106": "다세대", "20107": "다세대", "20108": "다세대", "20110": "오피스텔"}
 SCLS_PREFIX = [("101", "토지"), ("211", "상가"), ("212", "상가"), ("221", "공장")]
 RISK_WORDS = [  # (표시명, 찾을 단어들, 가중치) — 화면 체크리스트와 같은 가중치
-    ("선순위 임차인·인수 권리", ["대항력", "인수", "선순위"], 35),
+    ("선순위 임차인·인수 권리", ["대항력", "인수", "선순위", "전세사기", "임차권등기"], 35),
     ("유치권", ["유치권"], 20),
     ("법정지상권", ["법정지상권"], 20),
     ("지분 매각", ["지분"], 15),
     ("대지권 미등기·토지별도등기", ["대지권미등기", "대지권 미등기", "토지별도등기", "대지권없음"], 10),
     ("재매각", ["재매각"], 10),
+    ("분묘기지권", ["분묘"], 10),
     ("위반건축물", ["위반건축물"], 5),
+    ("농지취득자격증명 필요", ["농지취득자격증명"], 5),
 ]
 
 
@@ -290,10 +293,20 @@ class CourtSession:
         self.max_calls = CONFIG.get("courtMaxCallsPerRun", 120)
 
     def warm(self):
-        req = urllib.request.Request(f"{COURT_BASE}/pgj/index.on", headers={
-            "User-Agent": BROWSER_UA, "Accept-Language": "ko-KR,ko;q=0.9"})
-        with self.opener.open(req, timeout=30) as r:
-            r.read()
+        """세션 쿠키 받기. 실패해도 검색은 시도해 보고, 상태 코드를 기록으로 남김."""
+        for path in ("/pgj/index.on", "/"):
+            req = urllib.request.Request(COURT_BASE + path, headers={
+                "User-Agent": BROWSER_UA, "Accept-Language": "ko-KR,ko;q=0.9",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"})
+            try:
+                with self.opener.open(req, timeout=30) as r:
+                    r.read()
+                    print(f"  법원경매 접속 {path}: {r.status}")
+                    return
+            except urllib.error.HTTPError as exc:
+                print(f"  법원경매 접속 {path}: HTTP {exc.code} {exc.read()[:200]!r}")
+            except Exception as exc:
+                print(f"  법원경매 접속 {path}: {exc}")
 
     def search(self, page: int, sido: str, sgg: str) -> dict:
         if self.calls >= self.max_calls:
@@ -362,7 +375,7 @@ def classify(scls: str, usg: str) -> str:
 def court_rows(sess: CourtSession, lawd: str) -> list[dict]:
     """시군구 필터 형식을 몰라 5자리 → 3자리 순서로 시도하고, 응답 코드로 맞는지 확인."""
     sido = lawd[:2]
-    for sgg in (lawd, lawd[2:]):
+    for sgg in (lawd[2:], lawd):  # 실제 확인 결과 3자리 형식이 맞음
         try:
             first = sess.search(1, sido, sgg)
         except Exception as exc:
@@ -391,6 +404,10 @@ def build_auction_item(r: dict, region: str) -> dict:
     clauses = [c for c in re.split(r"[,.\n/;]", note) if not re.search(r"없음|없다|없는|해당\s*없", c)]
     risks = [(n, w) for n, words, w in RISK_WORDS if any(x in c for c in clauses for x in words)]
     fails = to_int(r.get("yuchalCnt"))
+    if fails >= 5:  # 유찰이 너무 많으면 비고에 안 나온 인수 권리·하자가 있는 경우가 많음
+        risks.append(("유찰 과다 (숨은 하자 의심)", 25))
+    elif fails >= 3:
+        risks.append(("유찰 3회 이상", 5))
     return {
         "case": r.get("srnSaNo", ""), "court": r.get("jiwonNm", ""), "itemNo": str(r.get("maemulSer", "") or ""),
         "type": classify(r.get("sclsUtilCd", ""), r.get("dspslUsgNm", "")), "usage": r.get("dspslUsgNm", ""),
@@ -400,7 +417,7 @@ def build_auction_item(r: dict, region: str) -> dict:
         "rate": round(minimum / appraisal, 3) if appraisal else 0,
         "saleDate": str(r.get("maeGiil", "") or ""), "note": str(r.get("mulBigo", "") or "")[:300],
         "risks": [n for n, _ in risks],
-        "riskScore": min(100, sum(w for _, w in risks) + (5 if fails >= 3 else 0)),
+        "riskScore": min(100, sum(w for _, w in risks)),
         "coord": katec_to_wgs84(r.get("xCordi"), r.get("yCordi")),
     }
 
@@ -446,10 +463,14 @@ def match_market(item: dict, complexes: list[dict]) -> None:
 
 def fetch_court(complexes: list[dict], geo_names: dict) -> list[dict] | None:
     sess = CourtSession()
+    sess.warm()
     try:
-        sess.warm()
+        sess.search(1, "41", "")  # 접속 확인용 한 번
+    except urllib.error.HTTPError as exc:
+        print(f"법원경매 검색 불가: HTTP {exc.code} {exc.read()[:200]!r}")
+        return None
     except Exception as exc:
-        print(f"법원경매 접속 실패: {exc}")
+        print(f"법원경매 검색 불가: {exc}")
         return None
     items = []
     for region in CONFIG["regions"]:
@@ -520,6 +541,13 @@ def main() -> int:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     GEO_CACHE.update(load_json(DATA_DIR / "geocache.json", {}))
     geo_names = {r["name"]: r["geoName"] for r in CONFIG["regions"]}
+
+    if os.environ.get("COURT_ONLY") == "true":  # 법원경매만 빠르게 점검
+        saved = load_json(DATA_DIR / "trades.json", {})
+        auction = fetch_court(saved.get("complexes", []), geo_names)
+        if auction:
+            save_json("auction.json", {"updated": date.today().isoformat(), "items": auction})
+        return 0
 
     complexes, dongs, status = [], [], {}
     for kind, spec in RTMS.items():
