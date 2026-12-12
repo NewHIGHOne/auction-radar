@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>경매 레이더 · 경기 남부</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root {
+    --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e8eaef; --sub:#9aa3b2;
+    --accent:#3d8bfd; --good:#2fb36d; --warn:#f0a500; --bad:#e5484d;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:12px 16px 0; }
+  h1 { font-size:18px; margin:0 0 2px; }
+  .updated { color:var(--sub); font-size:12px; }
+  nav { display:flex; gap:6px; padding:10px 16px; position:sticky; top:0; background:var(--bg); z-index:1000; border-bottom:1px solid var(--line); }
+  nav button { flex:1; padding:10px 0; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--sub); font-size:14px; font-weight:600; }
+  nav button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  section { display:none; padding:12px 16px 40px; }
+  section.on { display:block; }
+  #map { height:52vh; border-radius:12px; border:1px solid var(--line); }
+  .row { display:flex; gap:8px; margin-bottom:10px; }
+  select, input { width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:15px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:10px; }
+  .card h3 { margin:0 0 6px; font-size:15px; }
+  .muted { color:var(--sub); font-size:12px; }
+  .list .item { padding:10px 0; border-bottom:1px solid var(--line); }
+  .list .item:last-child { border-bottom:0; }
+  .big { font-size:22px; font-weight:700; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  label { font-size:12px; color:var(--sub); display:block; margin-bottom:4px; }
+  .result { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .stat { background:#11141a; border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .stat .v { font-size:20px; font-weight:700; margin-top:2px; }
+  .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .check { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .check input { width:20px; height:20px; flex:none; }
+  .check span.w { margin-left:auto; color:var(--sub); font-size:12px; }
+  .bar { height:10px; border-radius:6px; background:#262a33; overflow:hidden; margin-top:8px; }
+  .bar i { display:block; height:100%; }
+  button.act { width:100%; margin-top:8px; padding:10px; border-radius:10px; border:0; background:var(--accent); color:#fff; font-weight:600; font-size:14px; }
+  .leaflet-popup-content { font-size:13px; line-height:1.5; }
+  .leaflet-popup-content button { margin-top:6px; padding:6px 10px; border:0; border-radius:8px; background:#3d8bfd; color:#fff; }
+  .note { font-size:12px; color:var(--sub); margin-top:12px; line-height:1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>경매 레이더 · 경기 남부</h1>
+  <div class="updated" id="updated">데이터 불러오는 중…</div>
+</header>
+<nav>
+  <button data-tab="map" class="on">시세 지도</button>
+  <button data-tab="calc">수익률 계산</button>
+  <button data-tab="onbid">공매</button>
+</nav>
+
+<!-- 1. 시세 지도 -->
+<section id="tab-map" class="on">
+  <div class="row">
+    <select id="region"><option value="">전체 지역</option></select>
+    <input id="search" placeholder="단지명·동 검색">
+  </div>
+  <div id="map"></div>
+  <div class="muted" style="margin-top:6px">원 색: <span class="good">●</span> 평당가 낮음 → <span class="warn">●</span> 중간 → <span class="bad">●</span> 높음 (같은 지역 안 비교)</div>
+  <div class="card list" id="complexList"></div>
+</section>
+
+<!-- 2. 수익률 계산 -->
+<section id="tab-calc">
+  <div class="card">
+    <h3>물건 정보</h3>
+    <div class="grid">
+      <div><label>감정가 (만원)</label><input id="appraisal" type="number" inputmode="numeric" value="30000"></div>
+      <div><label>주변 시세 (만원)</label><input id="market" type="number" inputmode="numeric" value="30000"></div>
+      <div><label>유찰 횟수</label><input id="fails" type="number" inputmode="numeric" value="1" min="0"></div>
+      <div><label>법원 저감률</label>
+        <select id="cut"><option value="0.2">20% (대부분 법원)</option><option value="0.3">30% (일부 법원)</option></select></div>
+      <div><label>입찰가 (만원, 빈칸=최저가)</label><input id="bid" type="number" inputmode="numeric" placeholder="최저가"></div>
+      <div><label>취득세율</label>
+        <select id="tax"><option value="0.011">1.1% (6억↓ 1주택)</option><option value="0.022">2.2% (6~9억)</option><option value="0.033">3.3% (9억↑)</option><option value="0.084">8.4% (조정 2주택)</option><option value="0.124">12.4% (3주택↑)</option></select></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>비용 · 대출</h3>
+    <div class="grid">
+      <div><label>법무·등기비 (%)</label><input id="legal" type="number" step="0.1" value="0.5"></div>
+      <div><label>명도비 (만원)</label><input id="evict" type="number" value="300"></div>
+      <div><label>수리비 (만원)</label><input id="repair" type="number" value="500"></div>
+      <div><label>매도 중개수수료 (%)</label><input id="brokerage" type="number" step="0.1" value="0.5"></div>
+      <div><label>대출 비율 (낙찰가 대비 %)</label><input id="ltv" type="number" value="70"></div>
+      <div><label>대출 금리 (연 %)</label><input id="rate" type="number" step="0.1" value="4.5"></div>
+      <div><label>보유 기간 (개월)</label><input id="hold" type="number" value="12"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>결과</h3>
+    <div class="result" id="calcResult"></div>
+  </div>
+
+  <div class="card">
+    <h3>리스크 점검 (매각물건명세서·등기부 보고 체크)</h3>
+    <div id="riskChecks"></div>
+    <div style="margin-top:10px">리스크 점수 <b id="riskScore" class="big">0%</b> <span id="riskLabel" class="muted"></span></div>
+    <div class="bar"><i id="riskBar"></i></div>
+    <div class="note">※ 리스크 점수는 체크한 위험 신호에 가중치를 더한 참고용 점수이며 실제 손실 확률이 아닙니다. 선순위 임차인·유치권 등은 입찰 전 반드시 직접 확인하거나 전문가 검토를 받으세요.</div>
+  </div>
+</section>
+
+<!-- 3. 공매 -->
+<section id="tab-onbid">
+  <div class="card list" id="onbidList"></div>
+  <div class="note">온비드(캠코) 공매 공고 중 관심 지역 이름이 들어간 공고입니다. 자세한 물건 정보는 <a href="https://www.onbid.co.kr" style="color:#3d8bfd">온비드</a>에서 확인하세요.</div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const won = (man) => {
+  if (!isFinite(man)) return "-";
+  const sign = man < 0 ? "-" : ""; man = Math.abs(Math.round(man));
+  const eok = Math.floor(man / 10000), rest = man % 10000;
+  return sign + (eok ? `${eok}억 ` : "") + (rest ? `${rest.toLocaleString()}만` : (eok ? "" : "0만"));
+};
+const pct = (v) => isFinite(v) ? `${(v * 100).toFixed(1)}%` : "-";
+
+// ---------- 탭 ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "map") setTimeout(() => map.invalidateSize(), 50);
+});
+
+// ---------- 지도 ----------
+const map = L.map("map").setView([37.03, 127.05], 11);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 18, attribution: "&copy; OpenStreetMap"
+}).addTo(map);
+const layer = L.layerGroup().addTo(map);
+let complexes = [];
+
+function mainBand(c) { return c.bands[0] || null; }
+function colorFor(value, lo, hi) {
+  const t = hi > lo ? (value - lo) / (hi - lo) : 0.5;
+  return t < 0.33 ? "#2fb36d" : t < 0.66 ? "#f0a500" : "#e5484d";
+}
+
+function render() {
+  const region = $("region").value, q = $("search").value.trim();
+  const shown = complexes.filter(c =>
+    (!region || c.region === region) &&
+    (!q || c.apt.includes(q) || c.dong.includes(q)));
+  layer.clearLayers();
+  const pp = shown.map(c => mainBand(c)?.perPyeong || 0).filter(Boolean).sort((a, b) => a - b);
+  const lo = pp[Math.floor(pp.length * 0.1)] || 0, hi = pp[Math.floor(pp.length * 0.9)] || 1;
+  const bounds = [];
+  shown.forEach(c => {
+    if (c.lat == null) return;
+    const b = mainBand(c);
+    const m = L.circleMarker([c.lat, c.lng], {
+      radius: Math.min(5 + c.count, 14), weight: 1, color: "#000",
+      fillColor: colorFor(b?.perPyeong || 0, lo, hi), fillOpacity: 0.85
+    }).addTo(layer);
+    m.bindPopup(popupHtml(c));
+    bounds.push([c.lat, c.lng]);
+  });
+  if (bounds.length && (region || q)) map.fitBounds(bounds, { padding: [20, 20], maxZoom: 15 });
+
+  const list = shown.slice().sort((a, b) => b.count - a.count).slice(0, 60);
+  $("complexList").innerHTML = list.length ? list.map(c => {
+    const b = mainBand(c);
+    return `<div class="item"><b>${c.apt}</b> <span class="muted">${c.region} ${c.dong} · ${c.built || "?"}년</span><br>
+      ${b ? `${b.band} 중간값 <b>${won(b.median)}</b> · 평당 ${won(b.perPyeong)} · ${c.count}건` : ""}
+      <button class="act" onclick="useMarket(${b ? b.median : 0})">이 시세로 수익률 계산</button></div>`;
+  }).join("") : `<div class="muted">표시할 거래가 없습니다.</div>`;
+}
+
+function popupHtml(c) {
+  const bands = c.bands.map(b => `${b.band}: <b>${won(b.median)}</b> (${b.count}건, ${won(b.min)}~${won(b.max)})`).join("<br>");
+  const recent = c.recent.slice(0, 4).map(t => `${t.date} ${t.area}㎡ ${t.floor}층 ${won(t.price)}`).join("<br>");
+  const b = mainBand(c);
+  return `<b>${c.apt}</b><br><span style="color:#888">${c.region} ${c.dong} ${c.jibun} · ${c.built || "?"}년${c.approx ? " · 위치 근사" : ""}</span><br>${bands}<br><br><span style="color:#888">최근 거래</span><br>${recent}<br>
+    <button onclick="useMarket(${b ? b.median : 0})">이 시세로 계산</button>`;
+}
+
+window.useMarket = (v) => {
+  $("market").value = v; calc();
+  document.querySelector('nav button[data-tab="calc"]').click();
+  window.scrollTo(0, 0);
+};
+
+$("region").onchange = render;
+$("search").oninput = () => { clearTimeout(window._t); window._t = setTimeout(render, 250); };
+
+// ---------- 수익률 계산 ----------
+const RISKS = [
+  ["선순위 임차인 (대항력 있음·보증금 인수 가능)", 35],
+  ["유치권 신고 있음", 20],
+  ["법정지상권 성립 여지", 20],
+  ["지분 경매 (일부 지분만 매각)", 15],
+  ["대지권 미등기 / 토지별도등기", 10],
+  ["점유자 불명·명도 어려움 예상", 10],
+  ["재매각 (전 낙찰자 잔금 미납)", 10],
+  ["위반건축물 표시", 5],
+];
+$("riskChecks").innerHTML = RISKS.map((r, i) =>
+  `<label class="check"><input type="checkbox" data-i="${i}">${r[0]}<span class="w">+${r[1]}</span></label>`).join("");
+
+const FIELDS = ["appraisal","market","fails","cut","bid","tax","legal","evict","repair","brokerage","ltv","rate","hold"];
+const num = (id) => parseFloat($(id).value) || 0;
+
+function calc() {
+  const appraisal = num("appraisal"), market = num("market");
+  const minPrice = appraisal * Math.pow(1 - num("cut"), num("fails"));
+  const bid = $("bid").value ? num("bid") : minPrice;
+  const tax = bid * num("tax");
+  const legal = bid * num("legal") / 100;
+  const loan = bid * num("ltv") / 100;
+  const interest = loan * num("rate") / 100 * num("hold") / 12;
+  const sellFee = market * num("brokerage") / 100;
+  const totalCost = bid + tax + legal + num("evict") + num("repair") + interest;
+  const equity = totalCost - loan;
+  const profit = market - sellFee - totalCost;
+  const roi = profit / totalCost, roe = equity > 0 ? profit / equity : NaN;
+  const cls = (v) => v > 0.1 ? "good" : v > 0 ? "warn" : "bad";
+  $("calcResult").innerHTML = `
+    <div class="stat"><div class="muted">현재 최저가</div><div class="v">${won(minPrice)}</div><div class="muted">감정가의 ${pct(minPrice / appraisal)}</div></div>
+    <div class="stat"><div class="muted">입찰가 (시세 대비)</div><div class="v">${won(bid)}</div><div class="muted">시세의 ${pct(bid / market)}</div></div>
+    <div class="stat"><div class="muted">총 투입 비용</div><div class="v">${won(totalCost)}</div><div class="muted">세금 ${won(tax)} · 이자 ${won(interest)}</div></div>
+    <div class="stat"><div class="muted">실제 내 돈</div><div class="v">${won(equity)}</div><div class="muted">대출 ${won(loan)}</div></div>
+    <div class="stat"><div class="muted">예상 차익 (세전)</div><div class="v ${cls(roi)}">${won(profit)}</div><div class="muted">양도세 별도</div></div>
+    <div class="stat"><div class="muted">수익률 / 내 돈 대비</div><div class="v ${cls(roi)}">${pct(roi)}</div><div class="muted">자기자본 ${pct(roe)}</div></div>`;
+  try { localStorage.setItem("calc", JSON.stringify(Object.fromEntries(FIELDS.map(f => [f, $(f).value])))); } catch (e) {}
+}
+
+function risk() {
+  let s = 0;
+  document.querySelectorAll("#riskChecks input").forEach(c => { if (c.checked) s += RISKS[c.dataset.i][1]; });
+  if (num("fails") >= 3) s += 5;  // 유찰이 많으면 숨은 하자 가능성
+  s = Math.min(s, 100);
+  $("riskScore").textContent = s + "%";
+  const [label, color] = s < 20 ? ["낮음", "#2fb36d"] : s < 45 ? ["주의", "#f0a500"] : ["높음 · 초보 비추천", "#e5484d"];
+  $("riskScore").style.color = color; $("riskLabel").textContent = label;
+  $("riskBar").style.width = s + "%"; $("riskBar").style.background = color;
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem("calc") || "{}");
+  FIELDS.forEach(f => { if (saved[f] != null) $(f).value = saved[f]; });
+} catch (e) {}
+FIELDS.forEach(f => $(f).addEventListener("input", () => { calc(); risk(); }));
+document.querySelectorAll("#riskChecks input").forEach(c => c.onchange = risk);
+calc(); risk();
+
+// ---------- 데이터 불러오기 ----------
+fetch("data/trades.json?" + Date.now()).then(r => r.json()).then(d => {
+  complexes = d.complexes || [];
+  $("updated").textContent = `업데이트 ${d.updated} · 최근 ${d.months}개월 실거래 ${complexes.reduce((a, c) => a + c.count, 0).toLocaleString()}건`;
+  [...new Set(complexes.map(c => c.region))].forEach(r => $("region").insertAdjacentHTML("beforeend", `<option>${r}</option>`));
+  render();
+}).catch(() => { $("updated").textContent = "아직 데이터가 없습니다. GitHub 액션 탭에서 '데이터 자동 업데이트'를 한 번 실행하세요."; });
+
+fetch("data/onbid.json?" + Date.now()).then(r => r.json()).then(d => {
+  const items = d.items || [];
+  const pick = (o, keys) => { for (const k of keys) if (o[k]) return o[k]; return ""; };
+  $("onbidList").innerHTML = items.length ? items.map(it => {
+    const name = pick(it, ["onbidPbancNm","pbancNm","plnmNm","PLNM_NM"]) || Object.values(it).find(v => typeof v === "string" && v.length > 8) || "공고";
+    const org = pick(it, ["orgNm","pbancOrgNm","ORG_NM"]);
+    const dt = pick(it, ["pbancYmd","opbdDt","PLNM_DT"]);
+    return `<div class="item"><b>${name}</b><br><span class="muted">${org} ${dt}</span></div>`;
+  }).join("") : `<div class="muted">관심 지역 공매 공고가 없습니다.</div>`;
+}).catch(() => { $("onbidList").innerHTML = `<div class="muted">공매 데이터가 아직 없습니다.</div>`; });
+</script>
+</body>
+</html>

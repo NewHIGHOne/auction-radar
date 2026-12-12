@@ -1,0 +1,12 @@
+{
+  "months": 6,
+  "geocodeBudgetPerRun": 400,
+  "onbidOperation": "",
+  "onbidPrptDivCd": "0001,0002,0003,0004,0005,0006,0007,0008,0010,0011",
+  "regions": [
+    { "name": "평택시", "geoName": "경기도 평택시", "lawdCd": ["41220"] },
+    { "name": "오산시", "geoName": "경기도 오산시", "lawdCd": ["41370"] },
+    { "name": "안성시", "geoName": "경기도 안성시", "lawdCd": ["41550"] },
+    { "name": "화성시", "geoName": "경기도 화성시", "lawdCd": ["41590", "41591", "41593", "41595", "41597"] }
+  ]
+}
