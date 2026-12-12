@@ -149,6 +149,7 @@
     </div>
   </div>
   <div class="card"><h3>결과</h3><div class="result" id="calcResult"></div></div>
+  <div class="card"><h3>일반 매매 vs 경매 비교</h3><div id="compare"></div></div>
   <div class="card">
     <h3>리스크 점검 (매각물건명세서·등기부 보고 체크)</h3>
     <div id="riskChecks"></div>
@@ -406,12 +407,14 @@ const num = (id) => parseFloat($(id).value) || 0;
 function calc() {
   const appraisal = num("appraisal"), market = num("market");
   if (!market) {
+    $("compare").innerHTML = `<div class="muted">주변 시세를 넣으면 비교됩니다.</div>`;
     $("calcResult").innerHTML = `<div class="stat" style="grid-column:1/-1"><div class="muted">주변 시세를 입력하면 수익률이 계산됩니다.</div><div class="muted" style="margin-top:6px">지도·시세 탭에서 같은 단지를 찾아 '이 시세로 계산'을 누르거나, 네이버부동산 등에서 비슷한 물건 가격을 넣으세요.</div></div>`;
     return;
   }
   const minPrice = appraisal * Math.pow(1 - num("cut"), num("fails"));
   const bid = $("bid").value ? num("bid") : minPrice;
   if (!bid) {  // 감정가·입찰가가 비어 있으면 엉터리 수익률 대신 안내
+    $("compare").innerHTML = "";
     $("calcResult").innerHTML = `<div class="stat" style="grid-column:1/-1"><div class="muted">감정가(또는 입찰가)를 넣으면 계산됩니다.</div><div class="muted" style="margin-top:6px">경매 탭에서 물건의 [계산기로] 버튼을 누르면 감정가·유찰 횟수·최저가가 자동으로 들어옵니다.</div></div>`;
     return;
   }
@@ -429,6 +432,22 @@ function calc() {
     <div class="stat"><div class="muted">실제 내 돈</div><div class="v">${won(equity)}</div><div class="muted">대출 ${won(loan)}</div></div>
     <div class="stat"><div class="muted">예상 차익 (세전)</div><div class="v ${cls(roi)}">${won(profit)}</div><div class="muted">양도세 별도</div></div>
     <div class="stat"><div class="muted">수익률 / 내 돈 대비</div><div class="v ${cls(roi)}">${pct(roi)}</div><div class="muted">자기자본 ${pct(roe)}</div></div>`;
+  // 같은 집을 그냥 사는 경우와 비교 (대출이자·양도세는 양쪽 같다고 보고 뺌)
+  const buyTotal = market * (1 + num("tax") + num("legal") / 100 + num("brokerage") / 100);
+  const auctionTotal = bid + tax + legal + num("evict") + num("repair");
+  const save = buyTotal - auctionTotal, saveRate = save / buyTotal;
+  const [verdict, vc] = saveRate >= 0.2 ? ["경매할 만함 — 위험을 감수할 차이", "good"]
+    : saveRate >= 0.1 ? ["애매함 — 리스크가 낮을 때만", "warn"] : ["그냥 일반 매매가 나음", "bad"];
+  $("compare").innerHTML = `<table>
+      <tr><th></th><th>일반 매매</th><th>경매</th></tr>
+      <tr><td>사는 값</td><td>${won(market)}</td><td>${won(bid)}</td></tr>
+      <tr><td>세금·법무</td><td>${won(market * (num("tax") + num("legal") / 100))}</td><td>${won(tax + legal)}</td></tr>
+      <tr><td>중개수수료</td><td>${won(market * num("brokerage") / 100)}</td><td>-</td></tr>
+      <tr><td>명도·수리</td><td>-</td><td>${won(num("evict") + num("repair"))}</td></tr>
+      <tr><td><b>합계</b></td><td><b>${won(buyTotal)}</b></td><td><b>${won(auctionTotal)}</b></td></tr>
+    </table>
+    <div style="margin-top:10px">경매가 <b class="${vc}">${won(save)} (${pct(saveRate)})</b> ${save >= 0 ? "싸다" : "비싸다"} → <b class="${vc}">${verdict}</b></div>
+    <div class="note">기준: 20% 이상 싸면 경매할 만함, 10~20%는 리스크 낮을 때만, 10% 미만이면 일반 매매가 나음 (경매는 집 상태를 모르고 사고, 명도에 2~4개월 걸리기 때문). 인수할 보증금이 있으면 입찰가에 더해서 넣으세요.</div>`;
   try { localStorage.setItem("calc", JSON.stringify(Object.fromEntries(FIELDS.map(f => [f, $(f).value])))); } catch (e) {}
 }
 function risk() {
