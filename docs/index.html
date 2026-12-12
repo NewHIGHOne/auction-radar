@@ -44,7 +44,8 @@
   .bar { height:10px; border-radius:6px; background:#262a33; overflow:hidden; margin-top:8px; }
   .bar i { display:block; height:100%; }
   .btns { display:flex; gap:6px; margin-top:8px; }
-  button.act, a.act { flex:1; display:block; text-align:center; text-decoration:none; padding:10px; border-radius:10px; border:0; background:var(--accent); color:#fff; font-weight:600; font-size:13px; }
+  button.act, a.act, label.act { flex:1; display:block; text-align:center; text-decoration:none; padding:10px; border-radius:10px; border:0; background:var(--accent); color:#fff; font-weight:600; font-size:13px; }
+  label.act { margin:0; color:#fff; font-size:13px; cursor:pointer; }
   button.act.sub, a.act.sub { background:#262a33; color:var(--text); }
   .leaflet-popup-content { font-size:13px; line-height:1.5; }
   .leaflet-popup-content button { margin-top:6px; padding:6px 10px; border:0; border-radius:8px; background:#3d8bfd; color:#fff; }
@@ -114,7 +115,7 @@
     <h3>등기부 자동 체크 (무료 · 휴대폰 안에서만 처리)</h3>
     <div class="muted">등기부 화면 캡처를 올리거나, 글자를 복사해 붙여넣으세요. 사진은 밖으로 보내지 않고 이 휴대폰에서 글자만 읽습니다.</div>
     <div class="btns">
-      <label class="act" style="margin:0;color:#fff;font-size:13px;cursor:pointer">사진 올리기<input id="regFiles" type="file" accept="image/*" multiple style="display:none"></label>
+      <label class="act">📷 사진 올리기<input id="regFiles" type="file" accept="image/*" multiple style="display:none"></label>
       <button class="act sub" id="regRun">붙여넣은 글자 분석</button>
     </div>
     <textarea id="regText" rows="4" placeholder="등기부 글자를 복사해 여기에 붙여넣어도 됩니다 (사진보다 정확)" style="width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#11141a;color:var(--text);font-size:13px"></textarea>
@@ -247,7 +248,7 @@ function renderMap() {
     const b = c.bands[0];
     return `<div class="item"><span class="tag">${esc(c.type)}</span> <b>${esc(c.apt)}</b> <span class="muted">${esc(c.region)} ${esc(c.dong)} · ${c.built || "?"}년</span><br>
       ${b ? `${b.band} 중간값 <b>${won(b.median)}</b> · 평당 ${won(b.perPyeong)} · ${c.count}건` : ""}
-      <div class="btns"><button class="act" onclick="useMarket(${b ? b.median : 0})">이 시세로 계산</button></div></div>`;
+      <div class="btns"><button class="act" onclick="useMarket(${b ? b.median : 0}, '${esc(c.apt + " " + (b ? b.band : ""))}')">이 시세로 계산</button></div></div>`;
   }).join("") : `<div class="muted">표시할 거래가 없습니다. 위에서 종류를 골라 보세요.</div>`;
 }
 
@@ -255,7 +256,7 @@ function complexPopup(c) {
   const bands = c.bands.map(b => `${b.band}: <b>${won(b.median)}</b> (${b.count}건)`).join("<br>");
   const recent = c.recent.slice(0, 4).map(t => `${t.date} ${t.area}㎡ ${t.floor}층 ${won(t.price)}`).join("<br>");
   return `<b>${esc(c.apt)}</b> <span style="color:#888">${esc(c.type)}</span><br><span style="color:#888">${esc(c.region)} ${esc(c.dong)} ${esc(c.jibun)} · ${c.built || "?"}년${c.approx ? " · 위치 근사" : ""}</span><br>${bands}<br><br><span style="color:#888">최근 거래</span><br>${recent}<br>
-    <button onclick="useMarket(${c.bands[0]?.median || 0})">이 시세로 계산</button>`;
+    <button onclick="useMarket(${c.bands[0]?.median || 0}, '${esc(c.apt + " " + (c.bands[0]?.band || ""))}')">이 시세로 계산</button>`;
 }
 
 function auctionPopup(a) {
@@ -280,7 +281,30 @@ window.openWithCase = (caseNo, url) => {
     document.body.appendChild(t); setTimeout(() => t.remove(), 2500); };
   try { navigator.clipboard.writeText(caseNo).then(() => { toast(); setTimeout(go, 600); }, go); } catch (e) { go(); }
 };
-window.useMarket = (v) => { $("market").value = v; calc(); showTab("calc"); };
+let currentAuction = null, extraRisk = { w: 0, names: [] };
+window.useMarket = (v, label) => {
+  $("market").value = v;
+  const src = `<div class="muted" style="margin-top:6px">시세 출처: <b>${esc(label || "")}</b> ${won(v)}</div>`;
+  if (currentAuction) {
+    $("calcTarget").innerHTML = calcTargetHtml(currentAuction) + src +
+      `<div class="warn" style="font-size:12px;margin-top:4px">⚠ 지금 계산 중인 물건은 <b>${esc(currentAuction.building || currentAuction.type)}${currentAuction.area ? " " + currentAuction.area + "㎡" : ""}</b>입니다. 시세 출처와 평형·단지가 다르면 결과가 맞지 않습니다.</div>`;
+  } else {
+    $("calcTarget").style.display = "block";
+    $("calcTarget").innerHTML = `<h3>직접 계산</h3>` + src + `<div class="muted">감정가·유찰 횟수를 직접 넣으세요.</div>`;
+  }
+  calc(); risk(); showTab("calc");
+};
+function calcTargetHtml(a) {
+  return `<h3>${esc(a.building || a.type)}</h3><div class="muted">${esc(a.court)} ${esc(a.case)} · ${a.area ? a.area + "㎡ · " : ""}매각기일 ${ymd(a.saleDate)}${a.market ? "" : "<br>※ 주변 시세는 직접 입력하세요"}</div>
+    ${extraRisk.names.length ? `<div style="margin-top:6px">${extraRisk.names.map(n => `<span class="tag red">${esc(n)}</span>`).join("")}</div>` : ""}
+    <div class="btns"><button class="act sub" onclick="resetCalc()">새로 계산 (물건 지우기)</button></div>`;
+}
+window.resetCalc = () => {
+  currentAuction = null; extraRisk = { w: 0, names: [] };
+  ["appraisal","market","bid"].forEach(id => $(id).value = ""); $("fails").value = 0;
+  document.querySelectorAll("#riskChecks input").forEach(c => c.checked = false);
+  $("calcTarget").style.display = "none"; calc(); risk();
+};
 $("region").onchange = () => { renderMap(); renderDongs(); };
 $("search").oninput = () => { clearTimeout(window._t); window._t = setTimeout(renderMap, 250); };
 
@@ -344,8 +368,13 @@ window.toCalc = (key) => {
     const word = RISKS[c.dataset.i][2];
     c.checked = !!word && a.risks.some(r => r.includes(word));
   });
+  currentAuction = a;
+  const words = RISKS.map(r => r[2]).filter(Boolean);
+  const extraNames = a.risks.filter(r => !words.some(w => r.includes(w)) && !r.startsWith("유찰"));
+  const W = { "최저가 50%": 35, "분묘": 10, "농지": 5 };
+  extraRisk = { names: extraNames, w: extraNames.reduce((s, n) => s + (Object.entries(W).find(([k]) => n.includes(k))?.[1] || 10), 0) };
   $("calcTarget").style.display = "block";
-  $("calcTarget").innerHTML = `<h3>${esc(a.building || a.type)}</h3><div class="muted">${esc(a.court)} ${esc(a.case)} · 매각기일 ${ymd(a.saleDate)}${a.market ? "" : "<br>※ 주변 시세는 직접 입력하세요"}</div>`;
+  $("calcTarget").innerHTML = calcTargetHtml(a);
   const extra = a.fails >= 5 ? `<br><span class="bad">⚠ 유찰 ${a.fails}회: 비고에 안 나온 인수 권리·하자가 있는지 매각물건명세서를 꼭 확인하세요.</span>` : "";
   $("calcTarget").innerHTML += extra;
   calc(); risk(); showTab("calc");
@@ -402,6 +431,7 @@ function risk() {
   let s = 0;
   document.querySelectorAll("#riskChecks input").forEach(c => { if (c.checked) s += RISKS[c.dataset.i][1]; });
   if (num("fails") >= 5) s += 25; else if (num("fails") >= 3) s += 5;
+  s += extraRisk.w;  // 경매 데이터에서 자동으로 잡힌 위험 (예: 최저가 50% 미만 → 임차인 인수 의심)
   s = Math.min(s, 100);
   const [label, c] = riskInfo(s), color = { good: "#2fb36d", warn: "#f0a500", bad: "#e5484d" }[c];
   $("riskScore").textContent = s + "%"; $("riskScore").style.color = color;

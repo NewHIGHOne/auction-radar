@@ -19,7 +19,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from http.cookiejar import CookieJar
 from pathlib import Path
 
@@ -31,6 +32,11 @@ UA = "auction-radar-personal/1.0 (github.com/NewHIGHOne/auction-radar)"
 BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
 PYEONG = 3.3058
+
+
+def today() -> date:
+    """한국 날짜 (GitHub 서버는 UTC라 새벽에 돌면 전날로 찍히는 문제 방지)"""
+    return datetime.now(ZoneInfo("Asia/Seoul")).date()
 
 
 # ================================================================ 공통
@@ -50,7 +56,7 @@ def http_get(url: str, params: dict, timeout: int = 30, tries: int = 3) -> bytes
 
 
 def recent_months(n: int) -> list[str]:
-    months, d = [], date.today().replace(day=1)
+    months, d = [], today().replace(day=1)
     for _ in range(n):
         months.append(d.strftime("%Y%m"))
         d = (d - timedelta(days=1)).replace(day=1)
@@ -304,7 +310,8 @@ class CourtSession:
                     print(f"  법원경매 접속 {path}: {r.status}")
                     return
             except urllib.error.HTTPError as exc:
-                print(f"  법원경매 접속 {path}: HTTP {exc.code} {exc.read()[:200]!r}")
+                text = re.sub(r"<[^>]+>|\s+", " ", exc.read().decode("utf-8", "ignore"))
+                print(f"  법원경매 접속 {path}: HTTP {exc.code} {text[:300]}")
             except Exception as exc:
                 print(f"  법원경매 접속 {path}: {exc}")
 
@@ -473,7 +480,9 @@ def fetch_court(complexes: list[dict], geo_names: dict) -> list[dict] | None:
     try:
         sess.search(1, "41", "")  # 접속 확인용 한 번
     except urllib.error.HTTPError as exc:
-        print(f"법원경매 검색 불가: HTTP {exc.code} {exc.read()[:200]!r}")
+        body = exc.read().decode("utf-8", "ignore")
+        text = re.sub(r"<[^>]+>|\s+", " ", body)
+        print(f"법원경매 검색 불가: HTTP {exc.code} {text[:300]}")
         return None
     except Exception as exc:
         print(f"법원경매 검색 불가: {exc}")
@@ -507,13 +516,13 @@ def fetch_court(complexes: list[dict], geo_names: dict) -> list[dict] | None:
 
 # ================================================================ 3. 온비드
 def fetch_onbid(cltr_type: str, region_filter: bool) -> list[dict]:
-    today = date.today()
+    now = today()
     op = CONFIG.get("onbidOperation") or "getPbancList2"
     params = {
         "serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 300, "resultType": "json",
         "cltrTypeCd": cltr_type, "prptDivCd": CONFIG.get("onbidPrptDivCd"),
-        "opbdDtStart": today.strftime("%Y%m%d"),
-        "opbdDtEnd": (today + timedelta(days=60)).strftime("%Y%m%d"),
+        "opbdDtStart": now.strftime("%Y%m%d"),
+        "opbdDtEnd": (now + timedelta(days=60)).strftime("%Y%m%d"),
     }
     try:
         data = json.loads(http_get(f"https://apis.data.go.kr/B010003/OnbidPbancListSrvc2/{op}", params))
@@ -552,7 +561,7 @@ def main() -> int:
         saved = load_json(DATA_DIR / "trades.json", {})
         auction = fetch_court(saved.get("complexes", []), geo_names)
         if auction:
-            save_json("auction.json", {"updated": date.today().isoformat(), "items": auction})
+            save_json("auction.json", {"updated": today().isoformat(), "items": auction})
         return 0
 
     complexes, dongs, status = [], [], {}
@@ -577,20 +586,20 @@ def main() -> int:
 
     attach_coords(complexes, geo_names)
     save_json("trades.json", {
-        "updated": date.today().isoformat(), "months": CONFIG.get("months", 6),
+        "updated": today().isoformat(), "months": CONFIG.get("months", 6),
         "status": status, "complexes": complexes, "dongs": dongs,
     })
 
     auction = fetch_court(complexes, geo_names)
     if auction:
-        save_json("auction.json", {"updated": date.today().isoformat(), "items": auction})
+        save_json("auction.json", {"updated": today().isoformat(), "items": auction})
     elif not (DATA_DIR / "auction.json").exists():
-        save_json("auction.json", {"updated": date.today().isoformat(), "items": [], "error": True})
+        save_json("auction.json", {"updated": today().isoformat(), "items": [], "error": True})
     else:
         print("법원경매: 이번에는 새 데이터를 못 받아 이전 데이터를 유지합니다.")
 
     onbid = fetch_onbid("0001", True) + fetch_onbid("0002", False) + fetch_onbid("0003", False)
-    save_json("onbid.json", {"updated": date.today().isoformat(), "items": onbid})
+    save_json("onbid.json", {"updated": today().isoformat(), "items": onbid})
 
     (DATA_DIR / "geocache.json").write_text(json.dumps(GEO_CACHE, ensure_ascii=False), encoding="utf-8")
     print("완료")
