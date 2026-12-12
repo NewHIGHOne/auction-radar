@@ -176,27 +176,40 @@ def geocode(query: str, cache: dict):
 
 
 def attach_coords(complexes: list[dict], regions: dict) -> None:
+    """동 중심 좌표로 먼저 전부 표시하고, 남는 횟수로 단지 정확 위치를 조금씩 채웁니다."""
     cache_path = DATA_DIR / "geocache.json"
     cache = load_json(cache_path, {})
     budget = CONFIG.get("geocodeBudgetPerRun", 400)
+
+    def lookup(q: str):
+        nonlocal budget
+        if q in cache:
+            return cache[q]
+        if budget <= 0:
+            return None
+        budget -= 1
+        return geocode(q, cache)
+
+    # 1) 동 중심 좌표 (동 개수만큼만 조회)
     for c in complexes:
         city = regions[c["region"]]["geoName"]
-        candidates = [
-            f"{city} {c['dong']} {c['jibun']}",
-            f"{city} {c['dong']} {c['apt']}",
-            f"{city} {c['dong']}",
-        ]
-        coord = None
-        for q in candidates:
-            if q not in cache:
-                if budget <= 0:
-                    continue
-                budget -= 1
-            coord = geocode(q, cache)
-            if coord:
-                c["approx"] = q == candidates[-1]  # 동 중심 좌표면 근사치 표시
-                break
-        c["lat"], c["lng"] = (coord or [None, None])
+        c["_dongq"] = f"{city} {c['dong']}"
+        lookup(c["_dongq"])
+    # 2) 거래 많은 단지부터 단지 위치 조회
+    for c in sorted(complexes, key=lambda x: -x["count"]):
+        city = regions[c["region"]]["geoName"]
+        exact = lookup(f"{city} {c['dong']} {c['apt']}")
+        dong = cache.get(c.pop("_dongq"))
+        if exact:
+            c["lat"], c["lng"], c["approx"] = exact[0], exact[1], False
+        elif dong:
+            # 같은 동 단지가 한 점에 겹치지 않게 이름 기준으로 살짝 흩어 놓음
+            h = sum(ord(ch) for ch in c["apt"])
+            c["lat"] = dong[0] + ((h % 21) - 10) * 0.0006
+            c["lng"] = dong[1] + (((h // 21) % 21) - 10) * 0.0007
+            c["approx"] = True
+        else:
+            c["lat"] = c["lng"] = None
     cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
 
 
@@ -235,6 +248,8 @@ def fetch_onbid() -> list[dict]:
     out = []
     for it in items:
         text = json.dumps(it, ensure_ascii=False)
+        if it.get("dspsMthodCd") not in (None, "0001"):  # 매각만 (임대 제외)
+            continue
         if any(k.replace("시", "") in text for k in keywords):
             out.append(it)
     print(f"  온비드: 전체 {len(items)}건 중 관심지역 {len(out)}건")
