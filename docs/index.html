@@ -265,13 +265,15 @@ fetch("data/trades.json?" + Date.now()).then(r => r.json()).then(d => {
 
 fetch("data/onbid.json?" + Date.now()).then(r => r.json()).then(d => {
   const items = d.items || [];
-  const pick = (o, keys) => { for (const k of keys) if (o[k]) return o[k]; return ""; };
-  $("onbidList").innerHTML = items.length ? items.map(it => {
-    const name = pick(it, ["onbidPbancNm","pbancNm","plnmNm","PLNM_NM"]) || Object.values(it).find(v => typeof v === "string" && v.length > 8) || "공고";
-    const org = pick(it, ["orgNm","pbancOrgNm","ORG_NM"]);
-    const dt = pick(it, ["pbancYmd","opbdDt","PLNM_DT"]);
-    return `<div class="item"><b>${name}</b><br><span class="muted">${org} ${dt}</span></div>`;
-  }).join("") : `<div class="muted">관심 지역 공매 공고가 없습니다.</div>`;
+  const dt = (s) => s ? `${s.slice(0,4)}.${s.slice(4,6)}.${s.slice(6,8)}${s.length > 8 ? " " + s.slice(8,10) + ":" + s.slice(10,12) : ""}` : "";
+  items.sort((a, b) => String(a.cltrOpbdDt || "").localeCompare(String(b.cltrOpbdDt || "")));
+  $("onbidList").innerHTML = items.length ? items.map(it => `<div class="item">
+      <b>${it.onbidPbancNm || "공고"}</b><br>
+      <span class="muted">${it.orgNm || ""} · ${it.prptDivNm || ""} · ${it.pbctNsq ? it.pbctNsq + "회차" : ""}</span><br>
+      입찰 ${dt(it.cltrBidBgngDt)} ~ ${dt(it.cltrBidEndDt)}<br>개찰 <b>${dt(it.cltrOpbdDt)}</b>
+      <a class="act" style="display:block;text-align:center;text-decoration:none" target="_blank"
+         href="https://www.onbid.co.kr"").split(" ").slice(0, 4).join(" "))}">온비드 열기 (공고명으로 검색)</a>
+    </div>`).join("") : `<div class="muted">관심 지역 공매 공고가 없습니다.</div>`;
 }).catch(() => { $("onbidList").innerHTML = `<div class="muted">공매 데이터가 아직 없습니다.</div>`; });
 </script>
 </body>
