@@ -1,0 +1,328 @@
+{
+ "_설명": "카드 레이더 설정. 새 박스가 나오면 products 에 한 줄 추가하면 됩니다. price=정가(원 또는 엔), currency=KRW/JPY, ebay=이베이 검색어(영어), ebayMust=제목에 꼭 있어야 할 단어(하나라도), ebayEx=빼야 할 단어",
+ "excludeCommon": [
+  "single",
+  "singles",
+  "pack only",
+  "1 pack",
+  "loose",
+  "sleeve",
+  "binder",
+  "case of",
+  "empty",
+  "opened",
+  "psa",
+  "bgs",
+  "cgc",
+  "promo",
+  "lot of",
+  "proxy",
+  "custom",
+  "code card",
+  "digital",
+  "[set]",
+  "set of",
+  "special collection",
+  "collection box",
+  "premium collection",
+  "elite trainer",
+  "etb",
+  "starter deck",
+  "deck",
+  "tin"
+ ],
+ "news": [
+  "포켓몬카드 발매",
+  "원피스 카드게임 발매",
+  "포켓몬카드 리셀"
+ ],
+ "fees": {
+  "ebayFeePct": 13,
+  "intlShipKrw": 25000,
+  "sellPct": 5,
+  "shipKrw": 4000,
+  "dutyPct": 8,
+  "vatPct": 10,
+  "jpShipKrw": 15000
+ },
+ "products": [
+  {
+   "id": "pk-hadou-kr",
+   "game": "포켓몬",
+   "ed": "한글판",
+   "name": "MEGA 확장팩 파동시커 1박스 (30팩)",
+   "release": "2026-12-23",
+   "price": 45000,
+   "currency": "KRW",
+   "src": "https://pokemoncard.co.kr/card/1004",
+   "kq": "MEGA 확장팩 파동시커",
+   "ebay": "pokemon korean aura seeker booster box",
+   "ebayMust": [
+    "aura seeker",
+    "hadou"
+   ],
+   "ebayLang": "korean",
+   "ebayEx": [
+    "japanese",
+    "english",
+    "chinese"
+   ]
+  },
+  {
+   "id": "pk-30th-kr",
+   "game": "포켓몬",
+   "ed": "한글판",
+   "name": "MEGA 확장팩 30th CELEBRATION 1박스 (20팩)",
+   "release": "2026-09-16",
+   "price": 70000,
+   "currency": "KRW",
+   "kq": "MEGA 확장팩 30th CELEBRATION",
+   "ebay": "pokemon korean 30th celebration booster box",
+   "ebayMust": [
+    "30th"
+   ],
+   "ebayLang": "korean",
+   "ebayEx": [
+    "japanese",
+    "english",
+    "chinese"
+   ]
+  },
+  {
+   "id": "pk-storm-kr",
+   "game": "포켓몬",
+   "ed": "한글판",
+   "name": "MEGA 확장팩 스톰에메랄다 1박스 (30팩)",
+   "release": "2026-08-21",
+   "price": 45000,
+   "currency": "KRW",
+   "kq": "MEGA 확장팩 스톰에메랄다",
+   "ebay": "pokemon korean storm emeralda booster box",
+   "ebayMust": [
+    "emerald"
+   ],
+   "ebayLang": "korean",
+   "ebayEx": [
+    "japanese",
+    "english",
+    "chinese"
+   ]
+  },
+  {
+   "id": "pk-abyss-kr",
+   "game": "포켓몬",
+   "ed": "한글판",
+   "name": "MEGA 확장팩 어비스아이 1박스 (30팩)",
+   "release": "2026-06-26",
+   "price": 45000,
+   "currency": "KRW",
+   "kq": "MEGA 확장팩 어비스아이",
+   "ebay": "pokemon korean abyss eye booster box",
+   "ebayMust": [
+    "abyss"
+   ],
+   "ebayLang": "korean",
+   "ebayEx": [
+    "japanese",
+    "english",
+    "chinese"
+   ]
+  },
+  {
+   "id": "pk-ninja-kr",
+   "game": "포켓몬",
+   "ed": "한글판",
+   "name": "MEGA 확장팩 닌자스피너 1박스 (30팩)",
+   "release": "2026-05-01",
+   "price": 30000,
+   "currency": "KRW",
+   "src": "https://pokemoncard.co.kr/card/887",
+   "kq": "MEGA 확장팩 닌자스피너",
+   "ebay": "pokemon korean ninja spinner booster box",
+   "ebayMust": [
+    "ninja"
+   ],
+   "ebayLang": "korean",
+   "ebayEx": [
+    "japanese",
+    "english",
+    "chinese"
+   ]
+  },
+  {
+   "id": "pk-nihil-kr",
+   "game": "포켓몬",
+   "ed": "한글판",
+   "name": "MEGA 확장팩 니힐제로 1박스 (30팩)",
+   "release": "2026-03-13",
+   "price": 30000,
+   "currency": "KRW",
+   "src": "https://pokemoncard.co.kr/card/869",
+   "kq": "MEGA 확장팩 니힐제로",
+   "ebay": "pokemon korean nihil zero booster box",
+   "ebayMust": [
+    "nihil"
+   ],
+   "ebayLang": "korean",
+   "ebayEx": [
+    "japanese",
+    "english",
+    "chinese"
+   ]
+  },
+  {
+   "id": "pk-hadou-jp",
+   "game": "포켓몬",
+   "ed": "일본판",
+   "name": "拡張パック ハドウシーカー 1BOX (30팩)",
+   "release": "2026-11-27",
+   "price": 6000,
+   "currency": "JPY",
+   "kq": "拡張パック ハドウシーカー",
+   "ebay": "pokemon japanese aura seeker booster box",
+   "ebayMust": [
+    "aura seeker",
+    "hadou"
+   ],
+   "ebayLang": "japanese",
+   "ebayEx": [
+    "korean",
+    "english",
+    "chinese"
+   ]
+  },
+  {
+   "id": "pk-30th-jp",
+   "game": "포켓몬",
+   "ed": "일본판",
+   "name": "30th CELEBRATION 1BOX (20팩)",
+   "release": "2026-09-16",
+   "price": 7200,
+   "currency": "JPY",
+   "kq": "30th CELEBRATION",
+   "ebay": "pokemon japanese 30th celebration booster box",
+   "ebayMust": [
+    "30th"
+   ],
+   "ebayLang": "japanese",
+   "ebayEx": [
+    "korean",
+    "english",
+    "chinese"
+   ]
+  },
+  {
+   "id": "op-15-kr",
+   "game": "원피스",
+   "ed": "한글판",
+   "name": "[OPK-15] 부스터 팩 신의 섬 모험 1박스",
+   "release": "2026-11-27",
+   "price": 48000,
+   "currency": "KRW",
+   "kq": "[OPK-15] 부스터 팩 신의 섬 모험",
+   "ebay": "one piece card game korean OP-15 booster box",
+   "ebayMust": [
+    "op-15",
+    "op15",
+    "opk-15",
+    "opk15"
+   ],
+   "ebayLang": "korean",
+   "ebayEx": [
+    "japanese",
+    "english",
+    "chinese"
+   ]
+  },
+  {
+   "id": "op-eb04-kr",
+   "game": "원피스",
+   "ed": "한글판",
+   "name": "[EBK-04] 엑스트라 부스터 EGGHEAD CRISIS 1박스",
+   "release": "2026-10-23",
+   "price": 48000,
+   "currency": "KRW",
+   "kq": "[EBK-04] 엑스트라 부스터 EGGHEAD CRISIS",
+   "ebay": "one piece card game korean egghead crisis booster box",
+   "ebayMust": [
+    "egghead",
+    "eb-04",
+    "eb04"
+   ],
+   "ebayLang": "korean",
+   "ebayEx": [
+    "japanese",
+    "english",
+    "chinese"
+   ]
+  },
+  {
+   "id": "op-14-kr",
+   "game": "원피스",
+   "ed": "한글판",
+   "name": "[OPK-14] 부스터 팩 창해의 칠걸 1박스",
+   "release": "2026-08-21",
+   "price": 48000,
+   "currency": "KRW",
+   "kq": "[OPK-14] 부스터 팩 창해의 칠걸",
+   "ebay": "one piece card game korean OP-14 booster box",
+   "ebayMust": [
+    "op-14",
+    "op14",
+    "opk-14",
+    "opk14"
+   ],
+   "ebayLang": "korean",
+   "ebayEx": [
+    "japanese",
+    "english",
+    "chinese"
+   ]
+  },
+  {
+   "id": "op-eb03-kr",
+   "game": "원피스",
+   "ed": "한글판",
+   "name": "[EBK-03] 엑스트라 부스터 Heroines Edition 1박스",
+   "release": "2026-07-24",
+   "price": 48000,
+   "currency": "KRW",
+   "kq": "[EBK-03] 엑스트라 부스터 Heroines Edition",
+   "ebay": "one piece card game korean heroines edition booster box",
+   "ebayMust": [
+    "heroine",
+    "eb-03",
+    "eb03"
+   ],
+   "ebayLang": "korean",
+   "ebayEx": [
+    "japanese",
+    "english",
+    "chinese"
+   ]
+  },
+  {
+   "id": "op-13-kr",
+   "game": "원피스",
+   "ed": "한글판",
+   "name": "[OPK-13] 부스터 팩 계승되는 의지 1박스",
+   "release": "2026-06-26",
+   "price": 48000,
+   "currency": "KRW",
+   "kq": "[OPK-13] 부스터 팩 계승되는 의지",
+   "ebay": "one piece card game korean OP-13 booster box",
+   "ebayMust": [
+    "op-13",
+    "op13",
+    "opk-13",
+    "opk13"
+   ],
+   "ebayLang": "korean",
+   "ebayEx": [
+    "japanese",
+    "english",
+    "chinese"
+   ]
+  }
+ ]
+}

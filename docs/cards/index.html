@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>카드 레이더</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e8eaef; --sub:#9aa3b2;
+          --accent:#3d8bfd; --good:#2fb36d; --warn:#f0a500; --bad:#e5484d; --up:#ff5a5f; --down:#3d8bfd; }
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:12px 16px 0; display:flex; align-items:flex-start; gap:8px; }
+  header div { flex:1; }
+  h1 { font-size:18px; margin:0 0 2px; }
+  .updated { color:var(--sub); font-size:12px; }
+  header a { color:var(--sub); font-size:12px; text-decoration:none; border:1px solid var(--line); padding:6px 9px; border-radius:8px; white-space:nowrap; }
+  nav { display:flex; gap:6px; padding:10px 16px; position:sticky; top:0; background:var(--bg); z-index:10; border-bottom:1px solid var(--line); }
+  nav button { flex:1; padding:10px 0; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--sub); font-size:13px; font-weight:600; }
+  nav button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  main { padding:12px 16px 40px; max-width:900px; margin:0 auto; }
+  .row { display:flex; gap:8px; margin-bottom:10px; }
+  select, input { width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:16px; }
+  label { display:block; font-size:12px; color:var(--sub); margin:0 0 4px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .chip { padding:7px 12px; border-radius:20px; border:1px solid var(--line); background:var(--panel); color:var(--sub); font-size:13px; }
+  .chip.on { background:#25324a; color:#fff; border-color:var(--accent); }
+  .muted { color:var(--sub); font-size:12px; }
+  .item { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:8px; }
+  .item.soon { border-color:#5a4a1a; }
+  .top { display:flex; align-items:center; gap:10px; }
+  .nm { flex:1; } .nm b { font-size:15px; }
+  .px { text-align:right; } .px b { font-size:15px; display:block; }
+  .spark { width:90px; height:34px; flex:none; }
+  .upc { color:var(--up); } .dnc { color:var(--down); } .gd { color:#5fdc8f; } .bd { color:#ff8a8d; }
+  .tag { display:inline-block; font-size:11px; padding:2px 7px; border-radius:6px; background:#262a33; color:var(--sub); margin:6px 3px 0 0; }
+  .tag.g { background:#15331f; color:#5fdc8f; font-weight:700; }
+  .tag.b { background:#1b2b48; color:#7fb2ff; font-weight:700; }
+  .tag.r { background:#3a1d20; color:#ff8a8d; font-weight:700; }
+  .tag.y { background:#3a2e10; color:#f5c451; font-weight:700; }
+  .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-top:8px; }
+  .st { background:#11141a; border:1px solid var(--line); border-radius:8px; padding:6px; }
+  .st i { display:block; font-style:normal; color:var(--sub); font-size:11px; }
+  .st span { font-size:13px; font-weight:600; }
+  details { margin-top:8px; } summary { color:var(--accent); font-size:13px; cursor:pointer; padding:4px 0; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:6px; }
+  td, th { padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { color:var(--sub); font-weight:500; }
+  td a { color:var(--text); }
+  .lnk { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .lnk.buy a { background:#15331f; color:#5fdc8f; }
+  .lnk a { flex:1 1 22%; text-align:center; text-decoration:none; padding:9px 4px; border-radius:10px; background:#262a33; color:var(--text); font-size:12px; font-weight:600; white-space:nowrap; }
+  .note { font-size:12px; color:var(--sub); margin-top:14px; line-height:1.65; }
+  .banner { background:#2a2410; border:1px solid #5a4a1a; color:#f5c451; border-radius:12px; padding:12px; font-size:13px; line-height:1.6; margin-bottom:10px; }
+  .banner a { color:#fff; }
+  .guide { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; line-height:1.7; font-size:14px; }
+  .guide h3 { margin:14px 0 4px; font-size:15px; } .guide h3:first-child { margin-top:0; }
+  .guide a { color:#7fb2ff; }
+  .calc { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+  .res { background:#11141a; border:1px solid var(--line); border-radius:10px; padding:12px; font-size:14px; line-height:1.9; }
+  .res b { font-size:18px; }
+  .news a { display:block; text-decoration:none; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:8px; }
+  .news b { font-size:14px; display:block; margin-bottom:4px; }
+  .empty { padding:30px 10px; text-align:center; color:var(--sub); }
+  @media (max-width:420px) { .stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .spark { width:70px; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>카드 레이더</h1>
+    <div class="updated" id="updated">데이터 불러오는 중…</div>
+  </div>
+  <a href="../">경매 →</a>
+  <a href="../market/">코인·주식 →</a>
+  <a href="../buy/">구매대행 →</a>
+</header>
+<nav>
+  <button data-tab="pick" class="on">리셀 후보</button>
+  <button data-tab="sched">발매 일정</button>
+  <button data-tab="calc">계산기</button>
+  <button data-tab="news">뉴스</button>
+  <button data-tab="guide">보는 법</button>
+</nav>
+<main>
+  <div id="banner"></div>
+
+  <section id="v-pick">
+    <div class="row">
+      <select id="sort">
+        <option value="score">리셀 점수 높은 순</option>
+        <option value="margin">예상 마진 큰 순</option>
+        <option value="chg7">1주일 많이 오른 순</option>
+        <option value="chg7a">1주일 많이 내린 순</option>
+        <option value="release">최근 발매 순</option>
+      </select>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="list"></div>
+    <div class="note">※ 시세는 이베이(미국 사이트)에 지금 올라와 있는 새 상품 판매가(상품가+배송비, 원화 환산)입니다. 국내 시세는 크림·번개장터·포케폴리오 버튼, 실제 팔린 가격은 "이베이 팔린 가격" 버튼으로 꼭 한 번 더 확인하세요. 점수는 참고용이며 구매 권유가 아닙니다.</div>
+  </section>
+
+  <section id="v-sched" hidden>
+    <div id="sched"></div>
+    <div class="note">※ 원피스 한글판은 보통 일본판보다 약 9개월 늦게 나옵니다. 포켓몬은 한글판·일본판 이름이 같아도 발매일이 다릅니다. 새 박스는 cards_config.json 에 한 줄 추가하면 다음 업데이트부터 추적합니다.</div>
+  </section>
+
+  <section id="v-calc" hidden>
+    <div class="calc">
+      <div class="grid2">
+        <div><label>어디서 사나요</label><select id="c-where"><option value="kr">한국 (원)</option><option value="jp">일본 직구 (엔)</option></select></div>
+        <div><label>박스 하나 구매가</label><input id="c-buy" type="number" inputmode="numeric" value="45000"></div>
+        <div><label>수량 (박스)</label><input id="c-qty" type="number" inputmode="numeric" value="2"></div>
+        <div><label>예상 판매가 (원)</label><input id="c-sell" type="number" inputmode="numeric" value="60000"></div>
+        <div><label>판매 수수료 (%)</label><input id="c-fee" type="number" inputmode="decimal" value="5"></div>
+        <div><label>판매 배송비 (박스당, 원)</label><input id="c-ship" type="number" inputmode="numeric" value="4000"></div>
+      </div>
+      <div class="grid2" id="c-jp" hidden>
+        <div><label>일본→한국 배송비 (전체, 원)</label><input id="c-jpship" type="number" inputmode="numeric" value="15000"></div>
+        <div><label>엔화 환율 (1엔 = 원)</label><input id="c-fx" type="number" inputmode="decimal" step="0.01" value="9.3"></div>
+        <div><label>관세 (%)</label><input id="c-duty" type="number" inputmode="decimal" value="8"></div>
+        <div><label>부가세 (%)</label><input id="c-vat" type="number" inputmode="decimal" value="10"></div>
+      </div>
+      <div class="res" id="c-res"></div>
+      <div class="note">※ 되팔 목적(상업용)으로 들여오면 개인 사용 면세가 적용되지 않는 것으로 보고 관세·부가세를 넣었습니다. 카드 품목 세율은 통관 시 달라질 수 있으니 큰 금액은 관세청 예상세액 조회로 한 번 더 확인하세요.</div>
+    </div>
+  </section>
+
+  <section id="v-news" hidden><div id="news" class="news"></div></section>
+
+  <section id="v-guide" hidden>
+    <div class="guide">
+      <h3>매일 쓰는 순서 (1~2분)</h3>
+      1) <b>리셀 후보</b> 탭 맨 위 2~3개만 봅니다 (리셀 점수 높은 순).<br>
+      2) 오른쪽 큰 숫자 = 이베이 시세(원화)와 정가 대비 %, <b>이베이로 팔면</b> = 해외에 팔 때 남는 돈, <b>1주일 변화</b> = 오르는지 내리는지(기록이 1주일 쌓인 뒤부터 표시).<br>
+      3) 초록 태그(마진 큼·오르는 중)는 좋은 신호, 빨강(내리는 중·급락 중·정가 이하)은 위험 신호, 노랑(시세 불확실)은 숫자를 믿기 이르다는 뜻입니다.
+      <h3>사기 전에 꼭 확인</h3>
+      · <b>판매글 수</b>가 3개 이하면 몇 명이 비싸게 올려둔 가격일 수 있습니다.<br>
+      · <b>이베이 팔린 가격</b> 버튼으로 실제로 팔린 가격을, <b>크림·번개장터</b> 버튼으로 국내 가격을 확인합니다.<br>
+      · 국내에서 팔 거면 <b>계산기</b>에 구매가·수량·크림 가격을 넣어 남는 돈과 손해 안 보는 판매가를 봅니다.<br>
+      · 가장 믿을 만한 후보: 판매글 5개 이상 + 이베이 팔린 가격도 높음 + 1주일 변화 +.
+      <h3>어디서 사나요 (정가)</h3>
+      · <b>포켓몬 한글판</b>: 포켓몬스토어 온라인(인기 박스는 구매권 추첨), 11번가·SSG 같은 쇼핑몰, 동네 포켓몬 카드샵.<br>
+      · <b>원피스 한글판</b>: 반다이남코코리아몰, 건담베이스(용산 등 오프라인 선착순), 공인 카드샵, SSG·이마트몰.<br>
+      · <b>일본판</b>: 포켓몬센터 온라인(추첨, 일본 주소·배송대행 필요), 아마존 재팬. 들여올 때 관부가세는 계산기로 확인하세요.<br>
+      · 발매 당일 오전에 매진되는 경우가 많으니 <b>발매 일정</b> 탭의 노란 줄(곧 나올 박스)을 미리 보고 추첨·예약을 준비하세요. 각 박스 카드 아래 초록 버튼이 정가 구매처입니다.
+      <h3>리셀 점수</h3>
+      예상 마진이 50% 이상 +3, 25% 이상 +2, 10% 이상 +1, 손해면 −2.<br>
+      1주일 사이 5% 이상 오르면 +1, 5% 이상 내리면 −1, 15% 이상 내리면 −2.<br>
+      이베이 판매글이 3개 이하면 시세가 부풀려졌을 수 있어 −1. 발매 30일 안쪽은 가격이 출렁여서 −1.
+      <h3>이베이로 팔면 (예상 순이익)</h3>
+      이베이 시세 − 이베이 수수료(13%) − 국제배송비(박스당 25,000원) − 원가. 국내(크림·번개장터)에서 팔 때는 계산기 탭에 국내 시세를 넣어 계산하세요. 일본판 원가는 엔화 정가 × 환율 + 국제배송비에 관세·부가세를 더한 값입니다.
+      <h3>시세는 어디서 오나요</h3>
+      이베이 공식 Browse API(상품 검색 기능)로 미국 이베이에 올라온 새 상품 '즉시 구매' 판매글 중 박스만 골라, 가장 싼 10개의 중간값을 씁니다. 낱팩·여러 박스 묶음·다른 언어판은 자동으로 뺍니다. 하루 4번 갱신되고, 날마다 기록이 쌓여 1주일·4주일 변화가 계산됩니다. (네이버 쇼핑 검색 API는 2026년 7월에 종료되어 쓸 수 없습니다.)
+      <h3>시세 연결하기 (처음 한 번, 무료)</h3>
+      1) <a href="https://developer.ebay.com/signin" target="_blank">이베이 개발자 프로그램</a>에 가입합니다(이베이 판매자 계정으로 로그인 가능). 승인 메일이 오기까지 하루 정도 걸릴 수 있습니다.<br>
+      2) <a href="https://developer.ebay.com/my/keys" target="_blank">Application Keys(앱 키)</a> 화면에서 <b>Production</b>(실서비스) 쪽 Create a keyset(키 만들기)를 누릅니다.<br>
+      3) 나오는 <b>App ID (Client ID)</b>와 <b>Cert ID (Client Secret)</b>를 복사합니다.<br>
+      4) 깃허브 저장소 Settings(설정) → Secrets and variables(비밀값) → Actions → New repository secret(새 비밀값)에 <b>EBAY_CLIENT_ID</b>, <b>EBAY_CLIENT_SECRET</b> 두 개를 저장합니다.<br>
+      5) Actions(액션) 탭 → 카드 레이더 업데이트 → Run workflow(실행)를 누르면 몇 분 안에 시세가 채워집니다.
+      <h3>박스 추가·삭제</h3>
+      저장소의 cards_config.json 에서 products 목록을 고치면 됩니다. Claude에게 "카드 레이더에 ○○ 박스 추가해줘"라고 해도 됩니다.
+    </div>
+  </section>
+</main>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won = v => v == null ? '-' : Math.round(v).toLocaleString('ko-KR') + '원';
+const pct = (v, d=1) => v == null ? '-' : (v > 0 ? '+' : '') + Number(v).toFixed(d) + '%';
+const cls = v => v == null ? '' : v > 0 ? 'upc' : v < 0 ? 'dnc' : '';
+const TAGC = {'마진 큼':'g','오르는 중':'g','시세 불확실(판매글 적음)':'y','정가 이하':'r','급락 중':'r','내리는 중':'r'};
+let D = null, game = '전체';
+
+function spark(h) {
+  if (!h || h.length < 2) return '';
+  const xs = h.map(x => x[1]), mn = Math.min(...xs), mx = Math.max(...xs), r = mx - mn || 1;
+  const pts = xs.map((v, i) => `${(i/(xs.length-1)*90).toFixed(1)},${(32-(v-mn)/r*30).toFixed(1)}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 90 34" preserveAspectRatio="none"><polyline fill="none" stroke="${xs[xs.length-1] >= xs[0] ? 'var(--up)' : 'var(--down)'}" stroke-width="1.6" points="${pts}"/></svg>`;
+}
+function links(p) {
+  const kq = encodeURIComponent((p.kq || p.name) + (p.ed === '일본판' ? ' 일본판' : ''));
+  let a = `<a target="_blank" href="https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(p.ebay || '')}&LH_BIN=1">이베이</a>
+    <a target="_blank" href="https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(p.ebay || '')}&LH_Sold=1&LH_Complete=1">이베이 팔린 가격</a>
+    <a target="_blank" href="https://kream.co.kr/search?keyword=${kq}">크림</a>
+    <a target="_blank" href="https://m.bunjang.co.kr/search/products?q=${kq}">번개장터</a>`;
+  if (p.game === '포켓몬') a += `<a target="_blank" href="https://www.pokepolio.com/boxes">포케폴리오</a>`;
+  if (p.ed === '일본판') a += `<a target="_blank" href="https://jp.mercari.com/search?keyword=${encodeURIComponent(p.name.replace(/\s*\(.*\)/, ''))}">메루카리(일본)</a>`;
+  if (p.src) a += `<a target="_blank" href="${esc(p.src)}">공식 정보</a>`;
+  return `<div class="lnk">${a}</div>` + buy(p);
+}
+function buy(p) {
+  const kq = encodeURIComponent(p.kq || p.name);
+  let b;
+  if (p.ed === '일본판') b = `<a target="_blank" href="https://www.pokemoncenter-online.com/">포켓몬센터 온라인(추첨)</a>
+    <a target="_blank" href="https://www.amazon.co.jp/s?k=${encodeURIComponent(p.name.replace(/\s*\(.*\)/, ''))}">아마존 재팬</a>`;
+  else if (p.game === '포켓몬') b = `<a target="_blank" href="https://www.pokemonstore.co.kr/">포켓몬스토어(공식)</a>
+    <a target="_blank" href="https://search.11st.co.kr/Search.tmall?kwd=${kq}">11번가</a>
+    <a target="_blank" href="https://www.ssg.com/search.ssg?query=${kq}">SSG·이마트</a>`;
+  else b = `<a target="_blank" href="https://www.bnkrmall.co.kr/">반다이남코몰(공식)</a>
+    <a target="_blank" href="https://www.ssg.com/search.ssg?query=${kq}">SSG·이마트</a>
+    <a target="_blank" href="https://onepiece-cardgame.kr/">공인점·발매 정보</a>`;
+  return `<div class="muted" style="margin-top:8px">정가로 사는 곳</div><div class="lnk buy">${b}</div>`;
+}
+function costLine(p) {
+  return p.currency === 'JPY' ? `정가 ${p.price.toLocaleString()}엔 → 들여온 원가 ${won(p.cost)}` : `정가 ${won(p.price)}`;
+}
+function card(p) {
+  const m = p.m, soon = p.dday > 0;
+  const tags = `<span class="tag">${esc(p.game)}</span><span class="tag">${esc(p.ed)}</span>` +
+    p.tags.map(t => `<span class="tag ${t.startsWith('발매 예정') ? 'y' : TAGC[t] || ''}">${esc(t)}</span>`).join('');
+  const right = m ? `<b>${won(m.med)}</b><span class="${cls(p.premium)}">이베이 · 정가 대비 ${pct(p.premium, 0)}</span>`
+                  : `<b>${soon ? 'D-' + p.dday : '시세 없음'}</b><span class="muted">${soon ? esc(p.release) + ' 발매' : (D.hasKey ? '이베이 매물 없음' : '키 연결 전')}</span>`;
+  const stats = m ? `<div class="stats">
+      <div class="st"><i>이베이로 팔면</i><span class="${p.net > 0 ? 'gd' : 'bd'}">${won(p.net)}</span></div>
+      <div class="st"><i>마진</i><span class="${p.margin > 0 ? 'gd' : 'bd'}">${pct(p.margin, 0)}</span></div>
+      <div class="st"><i>1주일 변화</i><span class="${cls(p.chg7)}">${pct(p.chg7)}</span></div>
+      <div class="st"><i>점수</i><span>${p.score ?? '-'}</span></div></div>` : '';
+  const det = m ? `<details><summary>판매글 ${m.n}개 · 최저 ${won(m.low)} · 싼 순 5개 보기</summary><table>${
+      m.top.map(r => `<tr><td><a target="_blank" href="${esc(r.url)}">${esc(r.t)}</a><div class="muted">${esc(r.mall)}</div></td><td style="white-space:nowrap">${won(r.p)}</td></tr>`).join('')}</table>
+      <div class="muted" style="margin-top:4px">4주일 변화 ${pct(p.chg28)} · 기록 ${p.hist.length}일</div></details>` : '';
+  return `<div class="item ${soon ? 'soon' : ''}"><div class="top">
+      <div class="nm"><b>${esc(p.name)}</b><div class="muted">${costLine(p)} · ${esc(p.release)} 발매</div></div>
+      ${spark(p.hist)}<div class="px">${right}</div></div>
+    <div>${tags}</div>${stats}${det}${links(p)}</div>`;
+}
+function renderPick() {
+  const games = ['전체', '포켓몬', '원피스', '한글판', '일본판', '발매 예정'];
+  $('#chips').innerHTML = games.map(g => `<button class="chip ${g === game ? 'on' : ''}" data-g="${g}">${g}</button>`).join('');
+  let xs = D.products.filter(p => game === '전체' || p.game === game || p.ed === game || (game === '발매 예정' && p.dday > 0));
+  const s = $('#sort').value, n = v => v == null ? -1e9 : v;
+  xs.sort((a, b) => s === 'release' ? b.release.localeCompare(a.release)
+    : s === 'chg7a' ? (a.chg7 ?? 1e9) - (b.chg7 ?? 1e9)
+    : n(b[s]) - n(a[s]) || b.release.localeCompare(a.release));
+  $('#list').innerHTML = xs.map(card).join('') || '<div class="empty">해당 박스가 없습니다.</div>';
+}
+function renderSched() {
+  const xs = D.products.slice().sort((a, b) => b.release.localeCompare(a.release));
+  $('#sched').innerHTML = `<table><tr><th>발매일</th><th>박스</th><th>정가</th></tr>${xs.map(p =>
+    `<tr${p.dday > 0 ? ' style="color:#f5c451;font-weight:700"' : ''}><td style="white-space:nowrap">${esc(p.release)}<div class="muted">${p.dday > 0 ? 'D-' + p.dday : p.dday === 0 ? '오늘' : -p.dday + '일 지남'}</div></td>
+     <td>${esc(p.name)}<div class="muted">${esc(p.game)} · ${esc(p.ed)}</div></td>
+     <td style="white-space:nowrap">${p.currency === 'JPY' ? p.price.toLocaleString() + '엔' : won(p.price)}</td></tr>`).join('')}</table>`;
+}
+function renderNews() {
+  $('#news').innerHTML = (D.news || []).map(x => `<a target="_blank" href="${esc(x.url)}"><b>${esc(x.t)}</b><span class="muted">${esc(x.ts.slice(0,16).replace('T',' '))} · ${esc(x.q)}</span><div class="muted" style="margin-top:4px">${esc(x.d)}</div></a>`).join('')
+    || `<div class="empty">최근 뉴스가 없습니다.</div>`;
+}
+function calc() {
+  const v = id => Number($(id).value) || 0, jp = $('#c-where').value === 'jp';
+  $('#c-jp').hidden = !jp;
+  const q = Math.max(1, v('#c-qty'));
+  let cost;
+  if (jp) {
+    const base = v('#c-buy') * q * v('#c-fx') + v('#c-jpship'), duty = base * v('#c-duty') / 100, vat = (base + duty) * v('#c-vat') / 100;
+    cost = base + duty + vat;
+  } else cost = v('#c-buy') * q;
+  const rev = v('#c-sell') * q, fee = rev * v('#c-fee') / 100, ship = v('#c-ship') * q, net = rev - fee - ship - cost;
+  $('#c-res').innerHTML = `총 원가 ${won(cost)} (박스당 ${won(cost / q)})<br>판매 금액 ${won(rev)} − 수수료 ${won(fee)} − 배송비 ${won(ship)}<br>
+    예상 순이익 <b class="${net >= 0 ? 'gd' : 'bd'}">${won(net)}</b> · 마진 <b class="${net >= 0 ? 'gd' : 'bd'}">${pct(cost ? net / cost * 100 : 0, 0)}</b><br>
+    <span class="muted">손해 안 보는 판매가: 박스당 ${won((cost / q + v('#c-ship')) / (1 - v('#c-fee') / 100))}</span>`;
+}
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== 'v-' + b.dataset.tab);
+  scrollTo(0, 0);
+});
+$('#chips').onclick = e => { const g = e.target.dataset.g; if (g) { game = g; renderPick(); } };
+$('#sort').onchange = renderPick;
+document.querySelectorAll('#v-calc input, #v-calc select').forEach(el => el.oninput = calc);
+
+fetch('../data/cards.json?t=' + Date.now()).then(r => r.json()).then(d => {
+  D = d;
+  $("#updated").textContent = `포켓몬·원피스 · 업데이트 ${d.updated.slice(5,16).replace("T"," ")} · 1엔=${d.fx}원`;
+  if (!d.hasKey) $('#banner').innerHTML = `<div class="banner">지금은 발매 일정·정가·뉴스만 보입니다. 이베이 개발자 키(무료)를 연결하면 시세·마진·점수가 자동으로 채워집니다 → <a href="#" onclick="document.querySelector('[data-tab=guide]').click();return false">연결 방법 보기</a></div>`;
+  $('#c-fx').value = d.fx; $('#c-fee').value = d.fees.sellPct; $('#c-ship').value = d.fees.shipKrw;
+  $('#c-jpship').value = d.fees.jpShipKrw; $('#c-duty').value = d.fees.dutyPct; $('#c-vat').value = d.fees.vatPct;
+  renderPick(); renderSched(); renderNews(); calc();
+}).catch(() => { $('#updated').textContent = '데이터를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.'; });
+}
+</script>
+</body>
+</html>
