@@ -301,8 +301,8 @@ function classify(a) {
   if (a.riskScore >= 35) return a._c = ["위험", "red"];
   if (a.risks.some(r => r.includes("지분"))) return a._c = ["지분 (전문가용)", "red"];
   if (!a.market) return a._c = a._m.resid ? ["실거주형 · 시세 확인", "live2"] : ["투자형 · 시세 확인", "inv2"];
-  const live = a._m.resid && a._m.save >= 0.1, inv = a._m.roe >= 0.15;
-  return a._c = live && inv ? ["실거주·투자 추천", "both"] : live ? ["실거주 추천", "live"] : inv ? ["투자 추천", "inv"] : ["관망 (시세 수준)", "gray"];
+  const live = a._m.resid && a._m.save >= 0.1, inv = a._m.roe >= 0.15, est = a.marketApprox ? " · 추정" : "";
+  return a._c = live && inv ? ["실거주·투자 추천" + est, "both"] : live ? ["실거주 추천" + est, "live"] : inv ? ["투자 추천" + est, "inv"] : ["관망 (시세 수준)" + est, "gray"];
 }
 const CLS_COLOR = { live: "#2fb36d", inv: "#3d8bfd", both: "#a855f7", red: "#e5484d", gray: "#6b7280", live2: "#3f6b50", inv2: "#3c5378" };
 const priceOk = (a) => {

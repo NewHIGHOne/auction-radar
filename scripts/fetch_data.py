@@ -144,8 +144,25 @@ def fetch_rent(kind: str, lawd_cd: str, ymd: str) -> list[dict]:
     return rows
 
 
+RENT_DONG: dict = {}  # (종류, 지역, 동, 평형대) → 동 전체 전월세 중간값 (같은 건물 자료가 없을 때 사용)
+
+
+def _rent_stat(rs: list[dict]) -> dict:
+    je = [r["deposit"] for r in rs if r["rent"] == 0]
+    wo = [r for r in rs if r["rent"] > 0]
+    return {"jeonse": int(statistics.median(je)) if je else None, "jn": len(je),
+            "wolDep": int(statistics.median([r["deposit"] for r in wo])) if wo else None,
+            "wolRent": int(statistics.median([r["rent"] for r in wo])) if wo else None, "wn": len(wo)}
+
+
 def attach_rents(complexes: list[dict], region: str, rows: list[dict]) -> None:
     """단지·평형대별 전세 보증금 중간값, 월세(보증금·월세) 중간값을 붙임."""
+    dong_groups: dict[tuple, list[dict]] = {}
+    for r in rows:
+        if r["area"]:
+            dong_groups.setdefault((r["kind"], region, r["dong"], area_band(r["area"])), []).append(r)
+    for key, rs in dong_groups.items():
+        RENT_DONG["|".join(key)] = _rent_stat(rs)
     groups: dict[tuple, dict[str, list[dict]]] = {}
     for r in rows:
         if r["area"]:
@@ -529,44 +546,66 @@ def norm(s: str) -> str:
     return re.sub(r"[\s()（）\-·.]|아파트|APT|apt|단지|\d+차", "", s or "")
 
 
+def _median(vals):
+    vals = [v for v in vals if v]
+    return statistics.median(vals) if vals else None
+
+
 def match_market(item: dict, complexes: list[dict]) -> None:
-    """같은 동·비슷한 이름 단지의 실거래로 시세 추정 → 예상 수익률 (기본 비용 가정)."""
+    """시세 추정 순서: ① 같은 동·비슷한 이름 단지 ② 같은 지번 건물 ③ (빌라·오피스텔) 같은 동 평당가 중간값."""
     kind_map = {"아파트": "아파트", "연립": "연립다세대", "다세대": "연립다세대", "오피스텔": "오피스텔"}
     kind = kind_map.get(item["type"])
+    for k in ("market", "marketFrom", "profit", "roi", "roe", "jeonse", "wolDep", "wolRent", "rentFrom", "marketApprox"):
+        item.pop(k, None)
     item["market"] = None
     if not kind or not item["minPrice"]:
         return
+    same = [c for c in complexes if c["type"] == kind and c["region"] == item["region"] and c["dong"] == item["dong"]]
     b = norm(item["building"])
-    best = None
-    for c in complexes:
-        if c["type"] == kind and c["region"] == item["region"] and c["dong"] == item["dong"]:
-            a = norm(c["apt"])
-            if a and b and (a in b or b in a):
-                best = c
-                break
-    if not best:
-        return
-    if item["area"]:
-        band = min(best["bands"], key=lambda x: abs(x["area"] - item["area"]))
-        market = band["median"] if abs(band["area"] - item["area"]) <= 5 else band["perPyeong"] * item["area"] / PYEONG
+    best = next((c for c in same if norm(c["apt"]) and b and (norm(c["apt"]) in b or b in norm(c["apt"]))), None)
+    if not best:  # 건물 이름이 달라도 지번이 같으면 같은 건물
+        addr = " " + re.sub(r"[(),]", " ", item.get("address", "")) + " "
+        best = next((c for c in same if c.get("jibun") and f" {c['jibun']} " in addr), None)
+    area = item["area"]
+    rent = None
+    if best:
+        if area:
+            band = min(best["bands"], key=lambda x: abs(x["area"] - area))
+            market = band["median"] if abs(band["area"] - area) <= 5 else band["perPyeong"] * area / PYEONG
+        else:
+            band = best["bands"][0]
+            market = band["median"]
+        src = f"{best['apt']} {band['band']} 실거래 {band['count']}건"
+        if best.get("rents"):
+            rent = min(best["rents"], key=lambda x: abs(x["area"] - (area or band["area"])))
+            if abs(rent["area"] - (area or band["area"])) > 8:
+                rent = None
+            if rent:
+                rent = dict(rent, src=f"{best['apt']} {rent['band']} 전세 {rent['jn']}건·월세 {rent['wn']}건")
+    elif kind != "아파트" and area:
+        # 빌라·오피스텔은 같은 건물 거래가 드물어 같은 동 평균으로 추정 (참고용)
+        band_name = area_band(area)
+        pp = [bd["perPyeong"] for c in same for bd in c["bands"] for _ in range(bd["count"]) if bd["perPyeong"]]
+        if len(pp) < 3:
+            return
+        market = statistics.median(pp) * area / PYEONG
+        src = f"{item['dong']} {kind} 평당 중간값 {len(pp)}건 기준 추정"
+        item["marketApprox"] = True
+        rd = RENT_DONG.get("|".join((kind, item["region"], item["dong"], band_name)))
+        if rd and rd["jn"] + rd["wn"] >= 3:
+            rent = dict(rd, src=f"{item['dong']} {kind} {band_name} 전세 {rd['jn']}건·월세 {rd['wn']}건 기준 추정")
     else:
-        band = best["bands"][0]
-        market = band["median"]
+        return
+    if rent and (rent.get("jeonse") or rent.get("wolRent")):
+        item.update({"jeonse": rent.get("jeonse") and round(rent["jeonse"]), "wolDep": rent.get("wolDep") and round(rent["wolDep"]),
+                     "wolRent": rent.get("wolRent") and round(rent["wolRent"]), "rentFrom": rent["src"]})
     bid = item["minPrice"]
     tax_rate = 0.011 if bid <= 60000 else 0.022 if bid <= 90000 else 0.033
     loan = bid * 0.7
     cost = bid * (1 + tax_rate + 0.005) + 300 + 500 + loan * 0.045  # 취득세·법무비·명도·수리·1년 이자
     profit = market * (1 - 0.005) - cost
-    rent = None
-    if best.get("rents"):
-        rent = min(best["rents"], key=lambda x: abs(x["area"] - (item["area"] or band["area"])))
-        if abs(rent["area"] - (item["area"] or band["area"])) > 8:
-            rent = None
-    if rent:
-        item.update({"jeonse": rent["jeonse"], "wolDep": rent["wolDep"], "wolRent": rent["wolRent"],
-                     "rentFrom": f"{best['apt']} {rent['band']} 전세 {rent['jn']}건·월세 {rent['wn']}건"})
     item.update({
-        "market": round(market), "marketFrom": f"{best['apt']} {band['band']} 실거래 {band['count']}건",
+        "market": round(market), "marketFrom": src,
         "profit": round(profit), "roi": round(profit / cost, 3),
         "roe": round(profit / (cost - loan), 3) if cost > loan else None,
     })
@@ -657,6 +696,7 @@ def main() -> int:
 
     if os.environ.get("COURT_ONLY") == "true":  # 법원경매만 빠르게 점검
         saved = load_json(DATA_DIR / "trades.json", {})
+        RENT_DONG.update(saved.get("rentDongs", {}))
         auction = fetch_court(saved.get("complexes", []), geo_names)
         if auction:
             save_json("auction.json", {"updated": today().isoformat(), "items": auction})
@@ -701,7 +741,7 @@ def main() -> int:
     attach_coords(complexes, geo_names)
     save_json("trades.json", {
         "updated": today().isoformat(), "months": CONFIG.get("months", 6),
-        "status": status, "complexes": complexes, "dongs": dongs,
+        "status": status, "complexes": complexes, "dongs": dongs, "rentDongs": RENT_DONG,
     })
 
     auction = fetch_court(complexes, geo_names)
