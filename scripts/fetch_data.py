@@ -708,6 +708,14 @@ def _court_codes(sess: "CourtSession") -> dict:
     return out
 
 
+def _safe_sold(old_items: list[dict], new_items: list[dict]) -> None:
+    """낙찰 결과 수집이 실패해도 나머지 업데이트는 계속되게."""
+    try:
+        collect_sold(old_items, new_items)
+    except Exception as exc:
+        print(f"낙찰 결과 수집 실패(건너뜀): {exc}")
+
+
 def collect_sold(old_items: list[dict], new_items: list[dict]) -> None:
     """매각기일이 지났는데 새 목록에서 빠진 물건 = 낙찰(또는 취하) 후보 → 사건 조회로 매각가 확인."""
     path = DATA_DIR / "sold.json"
