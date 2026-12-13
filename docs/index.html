@@ -368,7 +368,7 @@ const roomLine = (a) => a.type !== "다가구" ? "" :
 const realLine = (a) => {
   const m = a._m; if (!m) return roomLine(a);
   return roomLine(a) + `예상 낙찰가 <b>${won(m.bid)}</b> → 필요 현금 <b>${won(m.cash)}</b> <span class="muted">(대출 ${won(m.loan)} = 낙찰가의 <b>${Math.round(m.loanPct * 100)}%</b> · ${m.loanWhy})</span><br>` +
-    (a.jeonse || a.wolRent ? `<span class="muted">임대</span> ${a.jeonse ? `전세 ${won(a.jeonse)} → 전세 끼면 내 돈 <b>${won(m.gap)}</b>` : ""}${a.jeonse && a.wolRent ? " · " : ""}${a.wolRent ? `월세 ${won(a.wolDep)}/${a.wolRent}만 → 연 <b class="${m.wolYield >= 0.08 ? "good" : m.wolYield > 0 ? "warn" : "bad"}">${pct(m.wolYield)}</b>` : ""}<br>` : "") +
+    (a.jeonse || a.wolRent ? `<span class="muted">임대</span> ${a.jeonse ? `전세 ${won(a.jeonse)} → 전세 끼면 내 돈 <b>${won(m.gap)}</b> <span class="muted">(${a.region === "춘천시" ? "대출로 잔금 → 전세금으로 상환 가능" : `수도권은 대출+전세 동시 불가, 잔금 <b>${won(m.gap + a.jeonse)}</b> 먼저 현금`})</span>` : ""}${a.jeonse && a.wolRent ? " · " : ""}${a.wolRent ? `월세 ${won(a.wolDep)}/${a.wolRent}만 → 연 <b class="${m.wolYield >= 0.08 ? "good" : m.wolYield > 0 ? "warn" : "bad"}">${pct(m.wolYield)}</b>` : ""}<br>` : "") +
     (a.market ? `일반 매매보다 <b class="${m.save >= 0.15 ? "good" : m.save >= 0.1 ? "warn" : "bad"}">${pct(m.save)}</b> 쌈 · 1년 내 팔면 세후 <b class="${m.net > 0 ? (m.roe >= 0.15 ? "good" : "warn") : "bad"}">${won(m.net)}</b> <span class="muted">(내 돈 대비 ${pct(m.roe)})</span><br>` +
       `<span class="muted">세후 차익 · 보유</span> ${m.holds.map(h => `${h.mo / 12}년 <b class="${h.net > 0 ? "good" : "bad"}">${won(h.net)}</b>`).join(" · ")}${m.resid ? ` <span class="muted">(2년↑ 1주택 비과세 가정)</span>` : ""}<br>` : "");
 };
@@ -763,7 +763,7 @@ function calc() {
     · 수도권에서 주택담보대출을 받으면 6개월 안에 전입해야 합니다.<br>
     집값 상승률은 위 '예상 집값 상승률' 칸에 넣으면 반영됩니다(기본 0%). 세금은 대략치이니 실제 매도 전 세무사 확인을 권합니다.</div>`;
   const rm = rentModel(bid + tax + legal + evict + num("repair") + buyFee, loan, num("jeonse"), num("wolDep"), num("wolRent"), num("rate") / 100);
-  $("rentResult").innerHTML = (num("jeonse") ? `<div class="stat"><div class="muted">전세 끼고 사면 내 돈</div><div class="v">${won(rm.gap)}</div><div class="muted">대출 없이 전세금으로 잔금 (갭)</div></div>` : "") +
+  $("rentResult").innerHTML = (num("jeonse") ? `<div class="stat"><div class="muted">전세 끼고 사면 내 돈</div><div class="v">${won(rm.gap)}</div><div class="muted">잔금 ${won(rm.gap + num("jeonse"))}을 먼저 내고 전세금으로 돌려받음. 수도권은 경락잔금대출에 6개월 전입 의무가 있어 대출+전세 동시 불가</div></div>` : "") +
     (num("wolRent") ? `<div class="stat"><div class="muted">월세 놓으면 연 수익률</div><div class="v ${rm.wolYield >= 0.08 ? "good" : rm.wolYield > 0 ? "warn" : "bad"}">${pct(rm.wolYield)}</div><div class="muted">연 ${won(rm.wolNet)} (월세×12 − 이자) / 내 돈 ${won(rm.wolCash)}</div></div>` : "") ||
     `<div class="muted" style="grid-column:1/-1">전세·월세 시세를 넣으면 계산됩니다.</div>`;
   // 같은 집을 그냥 사는 경우와 비교 (대출이자·양도세는 양쪽 같다고 보고 뺌)
