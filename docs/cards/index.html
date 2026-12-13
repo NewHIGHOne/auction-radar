@@ -241,7 +241,7 @@ document.querySelectorAll('#v-calc input, #v-calc select').forEach(el => el.onin
 
 fetch('../data/cards.json?t=' + Date.now()).then(r => r.json()).then(d => {
   D = d;
-  $('#updated').textContent = `포켓몬·원피스 · ${d.updated.slice(5,16).replace("T"," ")} · 1엔 1엔 = ${d.fx}원`;
+  $("#updated").textContent = `포켓몬·원피스 · 업데이트 ${d.updated.slice(5,16).replace("T"," ")} · 1엔=${d.fx}원`;
   if (!d.hasKey) $('#banner').innerHTML = `<div class="banner">지금은 발매 일정·정가만 보입니다. 네이버 검색 API 키를 연결하면 시세·마진·뉴스가 자동으로 채워집니다 → <a href="#" onclick="document.querySelector('[data-tab=guide]').click();return false">연결 방법 보기</a></div>`;
   $('#c-fx').value = d.fx; $('#c-fee').value = d.fees.sellPct; $('#c-ship').value = d.fees.shipKrw;
   $('#c-jpship').value = d.fees.jpShipKrw; $('#c-duty').value = d.fees.dutyPct; $('#c-vat').value = d.fees.vatPct;
