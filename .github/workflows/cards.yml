@@ -23,8 +23,8 @@ jobs:
           python-version: "3.12"
       - name: 카드 시세·발매 정보 수집
         env:
-          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
-          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+          EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+          EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
         run: python scripts/fetch_cards.py
       - name: 변경 사항 저장
         run: |

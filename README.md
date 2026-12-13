@@ -28,9 +28,10 @@
 
 ## 카드 레이더 (포켓몬·원피스 박스 리셀 참고용)
 
-`docs/cards/` — 박스별 발매 일정·정가, 네이버 쇼핑 판매가(중간값)로 계산한 프리미엄·예상 순이익·1주일 변화, 리셀 점수, 일본 직구 관부가세 계산기, 발매 뉴스.
+`docs/cards/` — 박스별 발매 일정·정가, 이베이 판매가(중간값, 원화 환산)로 계산한 프리미엄·예상 순이익·1주일 변화, 리셀 점수, 일본 직구 관부가세 계산기, 발매 뉴스.
 
 - 업데이트: `.github/workflows/cards.yml` 이 하루 4번 `scripts/fetch_cards.py` 실행 → `docs/data/cards.json`
-- 시세·뉴스 인증키: Settings → Secrets → Actions 에 `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` (네이버 개발자센터 '검색' API, 무료). 없으면 발매 일정·정가만 표시
+- 시세 인증키: Settings → Secrets → Actions 에 `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET` (이베이 개발자 프로그램 Production 키, 무료). 없으면 발매 일정·정가·뉴스만 표시
+- 뉴스: 구글 뉴스 RSS (키 불필요)
 - 박스 추가·삭제: `cards_config.json` 의 `products`
 - 비공식 API나 로그인 자동화는 쓰지 않습니다 (공식 API만 사용)

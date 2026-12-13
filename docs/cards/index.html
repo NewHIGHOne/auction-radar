@@ -95,7 +95,7 @@
     </div>
     <div class="chips" id="chips"></div>
     <div id="list"></div>
-    <div class="note">※ 시세는 네이버 쇼핑에 지금 올라와 있는 판매가(호가)입니다. 실제로 팔린 가격은 아래 링크(크림·번개장터·포케폴리오)에서 꼭 한 번 더 확인하세요. 점수는 참고용이며 구매 권유가 아닙니다.</div>
+    <div class="note">※ 시세는 이베이(미국 사이트)에 지금 올라와 있는 새 상품 판매가(상품가+배송비, 원화 환산)입니다. 국내 시세는 크림·번개장터·포케폴리오 버튼, 실제 팔린 가격은 "이베이 팔린 가격" 버튼으로 꼭 한 번 더 확인하세요. 점수는 참고용이며 구매 권유가 아닙니다.</div>
   </section>
 
   <section id="v-sched" hidden>
@@ -132,15 +132,16 @@
       예상 마진이 50% 이상 +3, 25% 이상 +2, 10% 이상 +1, 손해면 −2.<br>
       1주일 사이 5% 이상 오르면 +1, 5% 이상 내리면 −1, 15% 이상 내리면 −2.<br>
       판매글이 4개 이하(매물 적음) +1. 발매 30일 안쪽은 가격이 출렁여서 −1.
-      <h3>예상 순이익</h3>
-      시세(판매가 중간값) − 판매 수수료 − 배송비 − 원가. 일본판 원가는 엔화 정가 × 환율 + 국제배송비에 관세·부가세를 더한 값입니다.
+      <h3>이베이로 팔면 (예상 순이익)</h3>
+      이베이 시세 − 이베이 수수료(13%) − 국제배송비(박스당 25,000원) − 원가. 국내(크림·번개장터)에서 팔 때는 계산기 탭에 국내 시세를 넣어 계산하세요. 일본판 원가는 엔화 정가 × 환율 + 국제배송비에 관세·부가세를 더한 값입니다.
       <h3>시세는 어디서 오나요</h3>
-      네이버 쇼핑 검색 API(공식)로 박스 판매글만 골라 가장 싼 10개의 중간값을 씁니다. 낱팩·여러 박스 묶음·일본판(한글판 항목일 때)은 자동으로 뺍니다. 하루 4번 갱신되고, 날마다 기록이 쌓여 1주일·4주일 변화가 계산됩니다.
-      <h3>시세 연결하기 (처음 한 번)</h3>
-      1) <a href="https://developers.naver.com/apps/#/register" target="_blank">네이버 개발자센터 애플리케이션 등록</a>에서 사용 API(사용할 기능)로 <b>검색</b>을 고르고, 환경은 <b>WEB 설정</b>에 아무 주소(예: https://github.com)를 넣습니다.<br>
-      2) 발급된 Client ID(아이디)와 Client Secret(비밀번호)을 복사합니다.<br>
-      3) 깃허브 저장소 Settings(설정) → Secrets and variables(비밀값) → Actions → New repository secret(새 비밀값)에 <b>NAVER_CLIENT_ID</b>, <b>NAVER_CLIENT_SECRET</b> 두 개를 저장합니다.<br>
-      4) Actions(액션) 탭 → 카드 레이더 업데이트 → Run workflow(실행)를 누르면 몇 분 안에 시세가 채워집니다.
+      이베이 공식 Browse API(상품 검색 기능)로 미국 이베이에 올라온 새 상품 '즉시 구매' 판매글 중 박스만 골라, 가장 싼 10개의 중간값을 씁니다. 낱팩·여러 박스 묶음·다른 언어판은 자동으로 뺍니다. 하루 4번 갱신되고, 날마다 기록이 쌓여 1주일·4주일 변화가 계산됩니다. (네이버 쇼핑 검색 API는 2026년 7월에 종료되어 쓸 수 없습니다.)
+      <h3>시세 연결하기 (처음 한 번, 무료)</h3>
+      1) <a href="https://developer.ebay.com/signin" target="_blank">이베이 개발자 프로그램</a>에 가입합니다(이베이 판매자 계정으로 로그인 가능). 승인 메일이 오기까지 하루 정도 걸릴 수 있습니다.<br>
+      2) <a href="https://developer.ebay.com/my/keys" target="_blank">Application Keys(앱 키)</a> 화면에서 <b>Production</b>(실서비스) 쪽 Create a keyset(키 만들기)를 누릅니다.<br>
+      3) 나오는 <b>App ID (Client ID)</b>와 <b>Cert ID (Client Secret)</b>를 복사합니다.<br>
+      4) 깃허브 저장소 Settings(설정) → Secrets and variables(비밀값) → Actions → New repository secret(새 비밀값)에 <b>EBAY_CLIENT_ID</b>, <b>EBAY_CLIENT_SECRET</b> 두 개를 저장합니다.<br>
+      5) Actions(액션) 탭 → 카드 레이더 업데이트 → Run workflow(실행)를 누르면 몇 분 안에 시세가 채워집니다.
       <h3>박스 추가·삭제</h3>
       저장소의 cards_config.json 에서 products 목록을 고치면 됩니다. Claude에게 "카드 레이더에 ○○ 박스 추가해줘"라고 해도 됩니다.
     </div>
@@ -163,10 +164,11 @@ function spark(h) {
   return `<svg class="spark" viewBox="0 0 90 34" preserveAspectRatio="none"><polyline fill="none" stroke="${xs[xs.length-1] >= xs[0] ? 'var(--up)' : 'var(--down)'}" stroke-width="1.6" points="${pts}"/></svg>`;
 }
 function links(p) {
-  const q = encodeURIComponent(p.query), base = p.query.replace(/\s*(박스|일본판)\s*/g, ' ').trim(), qb = encodeURIComponent(base);
-  let a = `<a target="_blank" href="https://search.shopping.naver.com/search/all?query=${q}">네이버쇼핑</a>
-    <a target="_blank" href="https://kream.co.kr/search?keyword=${qb}">크림</a>
-    <a target="_blank" href="https://m.bunjang.co.kr/search/products?q=${qb}">번개장터</a>`;
+  const kq = encodeURIComponent((p.kq || p.name) + (p.ed === '일본판' ? ' 일본판' : ''));
+  let a = `<a target="_blank" href="https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(p.ebay || '')}&LH_BIN=1">이베이</a>
+    <a target="_blank" href="https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(p.ebay || '')}&LH_Sold=1&LH_Complete=1">이베이 팔린 가격</a>
+    <a target="_blank" href="https://kream.co.kr/search?keyword=${kq}">크림</a>
+    <a target="_blank" href="https://m.bunjang.co.kr/search/products?q=${kq}">번개장터</a>`;
   if (p.game === '포켓몬') a += `<a target="_blank" href="https://www.pokepolio.com/boxes">포케폴리오</a>`;
   if (p.ed === '일본판') a += `<a target="_blank" href="https://jp.mercari.com/search?keyword=${encodeURIComponent(p.name.replace(/\s*\(.*\)/, ''))}">메루카리(일본)</a>`;
   if (p.src) a += `<a target="_blank" href="${esc(p.src)}">공식 정보</a>`;
@@ -179,10 +181,10 @@ function card(p) {
   const m = p.m, soon = p.dday > 0;
   const tags = `<span class="tag">${esc(p.game)}</span><span class="tag">${esc(p.ed)}</span>` +
     p.tags.map(t => `<span class="tag ${t.startsWith('발매 예정') ? 'y' : TAGC[t] || ''}">${esc(t)}</span>`).join('');
-  const right = m ? `<b>${won(m.med)}</b><span class="${cls(p.premium)}">정가 대비 ${pct(p.premium, 0)}</span>`
-                  : `<b>${soon ? 'D-' + p.dday : '시세 없음'}</b><span class="muted">${soon ? esc(p.release) + ' 발매' : (D.hasKey ? '판매글 없음' : '키 연결 전')}</span>`;
+  const right = m ? `<b>${won(m.med)}</b><span class="${cls(p.premium)}">이베이 · 정가 대비 ${pct(p.premium, 0)}</span>`
+                  : `<b>${soon ? 'D-' + p.dday : '시세 없음'}</b><span class="muted">${soon ? esc(p.release) + ' 발매' : (D.hasKey ? '이베이 매물 없음' : '키 연결 전')}</span>`;
   const stats = m ? `<div class="stats">
-      <div class="st"><i>예상 순이익</i><span class="${p.net > 0 ? 'gd' : 'bd'}">${won(p.net)}</span></div>
+      <div class="st"><i>이베이로 팔면</i><span class="${p.net > 0 ? 'gd' : 'bd'}">${won(p.net)}</span></div>
       <div class="st"><i>마진</i><span class="${p.margin > 0 ? 'gd' : 'bd'}">${pct(p.margin, 0)}</span></div>
       <div class="st"><i>1주일 변화</i><span class="${cls(p.chg7)}">${pct(p.chg7)}</span></div>
       <div class="st"><i>점수</i><span>${p.score ?? '-'}</span></div></div>` : '';
@@ -213,7 +215,7 @@ function renderSched() {
 }
 function renderNews() {
   $('#news').innerHTML = (D.news || []).map(x => `<a target="_blank" href="${esc(x.url)}"><b>${esc(x.t)}</b><span class="muted">${esc(x.ts.slice(0,16).replace('T',' '))} · ${esc(x.q)}</span><div class="muted" style="margin-top:4px">${esc(x.d)}</div></a>`).join('')
-    || `<div class="empty">${D.hasKey ? '최근 뉴스가 없습니다.' : '네이버 키를 연결하면 발매·리셀 뉴스가 여기 모입니다. (보는 법 탭 참고)'}</div>`;
+    || `<div class="empty">최근 뉴스가 없습니다.</div>`;
 }
 function calc() {
   const v = id => Number($(id).value) || 0, jp = $('#c-where').value === 'jp';
@@ -242,7 +244,7 @@ document.querySelectorAll('#v-calc input, #v-calc select').forEach(el => el.onin
 fetch('../data/cards.json?t=' + Date.now()).then(r => r.json()).then(d => {
   D = d;
   $("#updated").textContent = `포켓몬·원피스 · 업데이트 ${d.updated.slice(5,16).replace("T"," ")} · 1엔=${d.fx}원`;
-  if (!d.hasKey) $('#banner').innerHTML = `<div class="banner">지금은 발매 일정·정가만 보입니다. 네이버 검색 API 키를 연결하면 시세·마진·뉴스가 자동으로 채워집니다 → <a href="#" onclick="document.querySelector('[data-tab=guide]').click();return false">연결 방법 보기</a></div>`;
+  if (!d.hasKey) $('#banner').innerHTML = `<div class="banner">지금은 발매 일정·정가·뉴스만 보입니다. 이베이 개발자 키(무료)를 연결하면 시세·마진·점수가 자동으로 채워집니다 → <a href="#" onclick="document.querySelector('[data-tab=guide]').click();return false">연결 방법 보기</a></div>`;
   $('#c-fx').value = d.fx; $('#c-fee').value = d.fees.sellPct; $('#c-ship').value = d.fees.shipKrw;
   $('#c-jpship').value = d.fees.jpShipKrw; $('#c-duty').value = d.fees.dutyPct; $('#c-vat').value = d.fees.vatPct;
   renderPick(); renderSched(); renderNews(); calc();
