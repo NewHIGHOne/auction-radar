@@ -506,8 +506,10 @@ window.useMarket = (v, label) => {
     $("calcTarget").innerHTML = calcTargetHtml(currentAuction) + src +
       `<div class="warn" style="font-size:12px;margin-top:4px">⚠ 지금 계산 중인 물건은 <b>${esc(currentAuction.building || currentAuction.type)}${currentAuction.area ? " " + currentAuction.area + "㎡" : ""}</b>입니다. 시세 출처와 평형·단지가 다르면 결과가 맞지 않습니다.</div>`;
   } else {
+    // 계산 중인 경매 물건이 없으면 예전 물건의 감정가·입찰가가 남아 엉뚱한 결과가 나오므로 비움
+    ["appraisal","bid","jeonse","wolDep","wolRent"].forEach(id => $(id).value = ""); $("fails").value = 0;
     $("calcTarget").style.display = "block";
-    $("calcTarget").innerHTML = `<h3>직접 계산</h3>` + src + `<div class="muted">감정가·유찰 횟수를 직접 넣으세요.</div>`;
+    $("calcTarget").innerHTML = `<h3>직접 계산</h3>` + src + `<div class="muted">이 집이 경매로 나왔다면 <b>감정가와 유찰 횟수</b>를 넣으세요. (경매 탭에서 물건의 [계산기로]를 누르면 자동으로 들어갑니다)</div>`;
   }
   calc(); risk(); showTab("calc");
 };
@@ -652,6 +654,8 @@ function calc() {
     $("calcResult").innerHTML = `<div class="stat" style="grid-column:1/-1"><div class="muted">감정가(또는 입찰가)를 넣으면 계산됩니다.</div><div class="muted" style="margin-top:6px">경매 탭에서 물건의 [계산기로] 버튼을 누르면 감정가·유찰 횟수·최저가가 자동으로 들어옵니다.</div></div>`;
     return;
   }
+  // 감정가·입찰가가 시세와 동떨어지면 다른 물건 값이 섞인 것일 가능성이 큼 → 경고
+  const mismatch = bid > market * 1.5 || (appraisal && appraisal > market * 3);
   const housing = num("tax") < 0.04 || num("tax") > 0.05;  // 4.6%(토지·상가)만 비주택
   const tax = bid * num("tax"), legal = bid * num("legal") / 100;
   const loan = loanOf(bid, appraisal || bid, housing, num("bang"), num("ltv") / 100, num("ltvBid") / 100);
@@ -664,7 +668,7 @@ function calc() {
   const cgt = profit > 0 ? profit * cgtRate : 0, after = profit - cgt;
   const cgtNote = h < 12 ? "1년 미만 단기세율" : h < 24 ? "2년 미만 단기세율" : housing ? "2년↑ 1주택이면 비과세 (다주택은 과세)" : "2년↑ 누진세율 대략";
   const cls = (v) => v > 0.1 ? "good" : v > 0 ? "warn" : "bad";
-  $("calcResult").innerHTML = `
+  $("calcResult").innerHTML = (mismatch ? `<div class="stat" style="grid-column:1/-1;border-color:#e5484d"><div class="bad"><b>⚠ 숫자가 서로 맞지 않습니다</b></div><div class="muted" style="margin-top:4px">입찰가 ${won(bid)}가 시세 ${won(market)}보다 훨씬 큽니다. 다른 물건의 감정가가 남아 있거나, 시세가 다른 평형·단지 것일 수 있습니다. 감정가·입찰가·시세가 같은 집인지 확인하세요. 아래 결과는 믿지 마세요.</div><div class="btns"><button class="act sub" onclick="resetCalc()">전부 지우고 새로 계산</button></div></div>` : "") + `
     <div class="stat"><div class="muted">현재 최저가 (계산)</div><div class="v">${won(minPrice)}</div><div class="muted">감정가의 ${pct(minPrice / appraisal)}</div></div>
     <div class="stat"><div class="muted">입찰가 (시세 대비)</div><div class="v">${won(bid)}</div><div class="muted">시세의 ${pct(bid / market)}</div></div>
     <div class="stat"><div class="muted">총 투입 비용</div><div class="v">${won(totalCost)}</div><div class="muted">세금 ${won(tax)} · 이자 ${won(interest)}</div></div>
