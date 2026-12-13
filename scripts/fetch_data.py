@@ -101,6 +101,72 @@ RTMS = {
     "상업업무용": ("RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade", None, "buildingAr", "buildingUse", "dong"),
 }
 RTMS_BASE = "https://apis.data.go.kr/1613000/"
+# 전월세 (공공데이터포털 15126474 아파트 / 15126473 연립다세대 / 15126475 오피스텔, 각각 활용신청 필요 · 자동승인)
+RENT = {
+    "아파트": ("RTMSDataSvcAptRent/getRTMSDataSvcAptRent", "aptNm"),
+    "연립다세대": ("RTMSDataSvcRHRent/getRTMSDataSvcRHRent", "mhouseNm"),
+    "오피스텔": ("RTMSDataSvcOffiRent/getRTMSDataSvcOffiRent", "offiNm"),
+}
+
+
+def fetch_rent(kind: str, lawd_cd: str, ymd: str) -> list[dict]:
+    path, name_f = RENT[kind]
+    rows, page = [], 1
+    while True:
+        try:
+            raw = http_get(RTMS_BASE + path, {"serviceKey": SERVICE_KEY, "LAWD_CD": lawd_cd, "DEAL_YMD": ymd,
+                                              "pageNo": page, "numOfRows": 1000}, tries=2)
+        except Exception as exc:
+            if "403" in str(exc) or "401" in str(exc):
+                raise NotApproved(str(exc))
+            print(f"  [전월세 {kind} {lawd_cd} {ymd}] 실패: {exc}")
+            break
+        try:
+            root = ET.fromstring(raw)
+        except ET.ParseError:
+            raise NotApproved(raw[:120].decode("utf-8", "ignore"))
+        code = (root.findtext(".//resultCode") or root.findtext(".//returnReasonCode") or "").strip()
+        if code not in ("00", "000", "03"):
+            msg = root.findtext(".//resultMsg") or root.findtext(".//returnAuthMsg") or ""
+            if code in ("20", "22", "30", "31", "32") or "SERVICE" in msg.upper():
+                raise NotApproved(f"{code} {msg}")
+            break
+        items = root.findall(".//item")
+        for it in items:
+            rows.append({
+                "kind": kind, "name": (it.findtext(name_f) or "").strip(), "dong": (it.findtext("umdNm") or "").strip(),
+                "area": to_float(it.findtext("excluUseAr")),
+                "deposit": to_int(it.findtext("deposit")), "rent": to_int(it.findtext("monthlyRent")),
+            })
+        if page * 1000 >= to_int(root.findtext(".//totalCount")) or not items:
+            break
+        page += 1
+    return rows
+
+
+def attach_rents(complexes: list[dict], region: str, rows: list[dict]) -> None:
+    """단지·평형대별 전세 보증금 중간값, 월세(보증금·월세) 중간값을 붙임."""
+    groups: dict[tuple, dict[str, list[dict]]] = {}
+    for r in rows:
+        if r["area"]:
+            groups.setdefault((r["kind"], r["dong"], r["name"]), {}).setdefault(area_band(r["area"]), []).append(r)
+    for c in complexes:
+        if c["region"] != region:
+            continue
+        g = groups.get((c["type"], c["dong"], c["apt"]))
+        if not g:
+            continue
+        rents = []
+        for band, rs in g.items():
+            je = [r["deposit"] for r in rs if r["rent"] == 0]
+            wo = [r for r in rs if r["rent"] > 0]
+            rents.append({
+                "band": band, "area": round(statistics.median([r["area"] for r in rs]), 1),
+                "jeonse": int(statistics.median(je)) if je else None, "jn": len(je),
+                "wolDep": int(statistics.median([r["deposit"] for r in wo])) if wo else None,
+                "wolRent": int(statistics.median([r["rent"] for r in wo])) if wo else None, "wn": len(wo),
+            })
+        c["rents"] = sorted(rents, key=lambda x: -(x["jn"] + x["wn"]))
 
 
 class NotApproved(Exception):
@@ -491,6 +557,14 @@ def match_market(item: dict, complexes: list[dict]) -> None:
     loan = bid * 0.7
     cost = bid * (1 + tax_rate + 0.005) + 300 + 500 + loan * 0.045  # 취득세·법무비·명도·수리·1년 이자
     profit = market * (1 - 0.005) - cost
+    rent = None
+    if best.get("rents"):
+        rent = min(best["rents"], key=lambda x: abs(x["area"] - (item["area"] or band["area"])))
+        if abs(rent["area"] - (item["area"] or band["area"])) > 8:
+            rent = None
+    if rent:
+        item.update({"jeonse": rent["jeonse"], "wolDep": rent["wolDep"], "wolRent": rent["wolRent"],
+                     "rentFrom": f"{best['apt']} {rent['band']} 전세 {rent['jn']}건·월세 {rent['wn']}건"})
     item.update({
         "market": round(market), "marketFrom": f"{best['apt']} {band['band']} 실거래 {band['count']}건",
         "profit": round(profit), "roi": round(profit / cost, 3),
@@ -608,6 +682,22 @@ def main() -> int:
                 dongs += summarize_dongs(region["name"], rows)
         status[kind] = "ok" if approved else "미신청"
 
+    for kind in RENT:
+        label = f"전월세({kind})"
+        status[label] = "ok"
+        for region in CONFIG["regions"]:
+            rows = []
+            try:
+                for ymd in recent_months(CONFIG.get("rentMonths", 4)):
+                    for code in region["lawdCd"]:
+                        rows += fetch_rent(kind, code, ymd)
+            except NotApproved as exc:
+                print(f"{label}: 활용신청 안 됨 → 건너뜀 ({str(exc)[:80]})")
+                status[label] = "미신청"
+                break
+            print(f"{label} {region['name']}: {len(rows)}건")
+            attach_rents(complexes, region["name"], rows)
+
     attach_coords(complexes, geo_names)
     save_json("trades.json", {
         "updated": today().isoformat(), "months": CONFIG.get("months", 6),
@@ -620,7 +710,15 @@ def main() -> int:
     elif not (DATA_DIR / "auction.json").exists():
         save_json("auction.json", {"updated": today().isoformat(), "items": [], "error": True})
     else:
-        print("법원경매: 이번에는 새 데이터를 못 받아 이전 데이터를 유지합니다.")
+        # 경매 목록은 이전 것을 쓰되, 새로 받은 시세·전월세로 다시 맞춰 봄 (빌라 시세 등이 새로 생긴 경우)
+        old = load_json(DATA_DIR / "auction.json", {})
+        for it in old.get("items", []):
+            if it.get("type") == "기타":
+                it["type"] = classify("", it.get("usage", ""))
+            match_market(it, complexes)
+        if old.get("items"):
+            save_json("auction.json", old)
+        print("법원경매: 이번에는 새 데이터를 못 받아 이전 목록에 새 시세만 다시 붙였습니다.")
 
     onbid = fetch_onbid("0001", True) + fetch_onbid("0002", False) + fetch_onbid("0003", False)
     save_json("onbid.json", {"updated": today().isoformat(), "items": onbid})
