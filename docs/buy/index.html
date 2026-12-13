@@ -100,7 +100,7 @@
     <div class="box">
       <h3>자동 추천 소싱 후보 <span class="muted" id="srcUpdated"></span></h3>
       <div id="srcList"></div>
-      <div class="note">네이버 쇼핑의 같은 검색어 상품 40개 가격 중간값(=국내에서 팔리는 값)과 경쟁 상품 수, 네이버 검색량 추세(최근 4주 ÷ 이전 8주)로 점수를 매겼습니다. 판매가 1.5~6만원대가 마진 내기 좋습니다. KC·식약처 대상 품목(전기·어린이·식기·식품)은 처음부터 뺐습니다. [1688]을 눌러 비슷한 상품을 찾고 위안 가격을 [마진 계산]에 넣으세요.</div>
+      <div class="note">네이버 쇼핑에서 그 검색어를 누른 횟수(사려는 사람)와 네이버 검색량이 최근 4주 동안 이전 8주보다 얼마나 늘었는지로 순서를 매겼습니다. 네이버가 2026년 7월에 쇼핑 가격 API를 없애서 국내 판매가는 [네이버 가격]을 눌러 직접 확인하세요. 판매가 1.5~6만원대가 마진 내기 좋습니다. KC·식약처 대상 품목(전기·어린이·식기·식품)은 처음부터 뺐습니다. [1688]을 눌러 비슷한 상품을 찾고 위안 가격을 [마진 계산]에 넣으세요.</div>
     </div>
     <div class="box">
       <h3>저장한 상품 후보</h3>
@@ -260,21 +260,21 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
 function renderSourcing(d) {
   const src = d.sourcing;
   if (!src || !src.items?.length) {
-    $('#srcList').innerHTML = `<div class="empty">${d.sourcingNote === '네이버 API 키 없음' ? '네이버 API 키를 등록하면 하루 2번 자동으로 채워집니다. (Claude 채팅의 안내 참고)' : '첫 자동 업데이트 후 표시됩니다.'}</div>`;
+    $('#srcList').innerHTML = `<div class="empty">${d.sourcingNote === '네이버 API 키 없음' ? '네이버 API HUB 키를 등록하면 하루 2번 자동으로 채워집니다. (Claude 채팅의 안내 참고)' : '첫 자동 업데이트 후 표시됩니다.'}</div>`;
     return;
   }
   $('#srcUpdated').textContent = '· ' + src.updated.slice(5, 16).replace('T', ' ');
-  $('#srcList').innerHTML = `<table><tr><th>검색어</th><th>국내 판매가</th><th>경쟁·추세</th></tr>${src.items.slice(0, 40).map((x, i) => {
-    const c = CATS[x.cat] || CATS[0], tr = x.trend == null ? '-' : x.trend >= 1.15 ? `<b class="gd">▲${Math.round((x.trend - 1) * 100)}%</b>` : x.trend <= 0.85 ? `<b class="bd">▼${Math.round((1 - x.trend) * 100)}%</b>` : '보합';
+  const arrow = v => v == null ? '-' : v >= 1.15 ? `<b class="gd">▲${Math.round((v - 1) * 100)}%</b>` : v <= 0.85 ? `<b class="bd">▼${Math.round((1 - v) * 100)}%</b>` : '보합';
+  $('#srcList').innerHTML = `<table><tr><th>검색어</th><th>쇼핑 클릭</th><th>검색량</th></tr>${src.items.slice(0, 40).map((x, i) => {
+    const c = CATS[x.cat] || CATS[0];
     return `<tr><td><b>${esc(x.ko)}</b> <span class="tag ${ST[c[1]][1]}">${ST[c[1]][0]}</span><div class="muted">${esc(x.zh)}</div>
-      <div class="lnk" style="margin-top:6px"><a target="_blank" href="${esc(x.s1688)}">1688</a><a target="_blank" href="${esc(x.taobao)}">타오바오</a><a target="_blank" href="https://search.shopping.naver.com/search/all?query=${encodeURIComponent(x.ko)}">네이버</a><a href="#" onclick="srcToCalc(${i});return false">마진 계산</a></div></td>
-      <td>중간 <b>${won(x.median)}</b><div class="muted">최저 ${won(x.low)}</div></td>
-      <td>${x.total.toLocaleString('ko-KR')}개<div class="muted">구매대행 ${x.overseas}/40 · ${tr}</div></td></tr>`;
+      <div class="lnk" style="margin-top:6px"><a target="_blank" href="${esc(x.s1688)}">1688</a><a target="_blank" href="${esc(x.taobao)}">타오바오</a><a target="_blank" href="https://search.shopping.naver.com/search/all?query=${encodeURIComponent(x.ko)}">네이버 가격</a><a href="#" onclick="srcToCalc(${i});return false">마진 계산</a></div></td>
+      <td>${arrow(x.click)}</td><td>${arrow(x.trend)}</td></tr>`;
   }).join('')}</table>`;
   window.srcToCalc = i => {
-    const x = src.items[i]; $('#cat').value = x.cat; $('#price').value = Math.round(x.median * 0.95 / 100) * 100;
+    const x = src.items[i]; $('#cat').value = x.cat; $('#price').value = '';
     $('#dName').value = x.ko; document.querySelector('[data-tab=calc]').click(); calc();
-    alert(`판매가에 네이버 중간값보다 5% 낮은 ${won(x.median * 0.95)}을 넣었습니다. 1688에서 찾은 위안 가격을 넣으면 순이익이 나옵니다.`);
+    alert('[네이버 가격]에서 본 국내 판매가를 판매가 칸에, 1688에서 찾은 위안 가격을 상품 가격 칸에 넣으면 순이익이 나옵니다.');
   };
 }
 // ---------- 상세 설명 ----------
