@@ -708,6 +708,41 @@ def _court_codes(sess: "CourtSession") -> dict:
     return out
 
 
+ENDED_DAYS = 7  # 매각기일이 지난 물건을 낙찰가와 함께 목록에 남겨 두는 기간
+
+
+def build_ended(prev_items: list[dict], new_items: list[dict], prev_ended: list[dict]) -> list[dict]:
+    """매각기일이 지나 목록에서 빠진 물건을 7일간 '종료된 경매'로 보관하고, 확인된 낙찰가를 붙임."""
+    key = lambda it: f"{it.get('court')}|{it.get('case')}|{it.get('itemNo')}"
+    new_keys = {key(x) for x in new_items}
+    today_s = today().strftime("%Y%m%d")
+    cut = (today() - timedelta(days=ENDED_DAYS)).strftime("%Y%m%d")
+    sold = {key(x): x for x in load_json(DATA_DIR / "sold.json", {}).get("items", [])}
+    pool = {key(x): x for x in prev_ended}
+    for it in prev_items:
+        if key(it) not in new_keys and (it.get("saleDate") or "99999999") < today_s:
+            pool.setdefault(key(it), it)
+    out = []
+    for k, it in pool.items():
+        if k in new_keys or (it.get("saleDate") or "0") < cut:
+            continue
+        e = dict(it, ended=True)
+        if k in sold:
+            e.update(soldPrice=sold[k].get("price"), soldRate=sold[k].get("rate"))
+        out.append(e)
+    return sorted(out, key=lambda x: x.get("saleDate") or "", reverse=True)
+
+
+def _save_ended(prev: list[dict], auction: list[dict], prev_ended: list[dict]) -> None:
+    try:
+        data = load_json(DATA_DIR / "auction.json", {})
+        data["ended"] = build_ended(prev, auction, prev_ended)
+        save_json("auction.json", data)
+        print(f"종료된 경매(최근 {ENDED_DAYS}일): {len(data['ended'])}건, 낙찰가 확인 {sum(1 for x in data['ended'] if x.get('soldPrice'))}건")
+    except Exception as exc:  # noqa: BLE001
+        print(f"종료된 경매 정리 실패(건너뜀): {exc}")
+
+
 def _safe_sold(old_items: list[dict], new_items: list[dict]) -> None:
     """낙찰 결과 수집이 실패해도 나머지 업데이트는 계속되게."""
     try:
@@ -827,11 +862,13 @@ def main() -> int:
     if os.environ.get("COURT_ONLY") == "true":  # 법원경매만 빠르게 점검
         saved = load_json(DATA_DIR / "trades.json", {})
         RENT_DONG.update(saved.get("rentDongs", {}))
-        prev = load_json(DATA_DIR / "auction.json", {}).get("items", [])
+        prev_all = load_json(DATA_DIR / "auction.json", {})
+        prev, prev_ended = prev_all.get("items", []), prev_all.get("ended", [])
         auction = fetch_court(saved.get("complexes", []), geo_names)
         if auction:
             save_json("auction.json", {"updated": today().isoformat(), "items": auction})
             _safe_sold(prev, auction)
+            _save_ended(prev, auction, prev_ended)
         return 0
 
     complexes, dongs, status = [], [], {}
@@ -876,11 +913,13 @@ def main() -> int:
         "status": status, "complexes": complexes, "dongs": dongs, "rentDongs": RENT_DONG,
     })
 
-    prev = load_json(DATA_DIR / "auction.json", {}).get("items", [])
+    prev_all = load_json(DATA_DIR / "auction.json", {})
+    prev, prev_ended = prev_all.get("items", []), prev_all.get("ended", [])
     auction = fetch_court(complexes, geo_names)
     if auction:
         save_json("auction.json", {"updated": today().isoformat(), "items": auction})
         _safe_sold(prev, auction)
+        _save_ended(prev, auction, prev_ended)
     elif not (DATA_DIR / "auction.json").exists():
         save_json("auction.json", {"updated": today().isoformat(), "items": [], "error": True})
     else:

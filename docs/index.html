@@ -129,6 +129,11 @@
   </div>
   <div class="muted" id="aCount"></div>
   <div class="card list" id="auctionList"></div>
+  <div class="card" id="endedCard" style="display:none">
+    <h3>🔨 종료된 경매 (매각일 후 7일간 표시)</h3>
+    <div id="endedList"></div>
+    <div class="note">낙찰가는 법원 기록에서 매일 새벽 가져옵니다. 매각일 다음 날~며칠 걸릴 수 있고, 취하·변경된 사건은 낙찰가가 나오지 않습니다.</div>
+  </div>
   <div class="card" id="soldCard">
     <h3>실제 낙찰가율 (최근 1년 · 관심 지역)</h3>
     <div class="muted">매각기일이 지나 목록에서 빠진 물건을 법원 사건 조회로 확인해 모읍니다. 매일 조금씩 쌓입니다.</div>
@@ -533,6 +538,17 @@ window.openWithCase = (caseNo, url) => {
     document.body.appendChild(t); setTimeout(() => t.remove(), 2500); };
   try { navigator.clipboard.writeText(caseNo).then(() => { toast(); setTimeout(go, 600); }, go); } catch (e) { go(); }
 };
+let ENDED = [];
+function renderEnded() {
+  $("endedCard").style.display = ENDED.length ? "block" : "none"; if (!ENDED.length) return;
+  const mine = Object.fromEntries(mockLoad().map(x => [x.key, x.bid]));
+  $("endedList").innerHTML = `<table><tr><th>물건</th><th>감정가 → 낙찰가</th></tr>` + ENDED.map(e => {
+    const k = `${e.court}|${e.case}|${e.itemNo}`, my = mine[k];
+    return `<tr><td><b>${esc(e.building || e.type)}</b><br><span class="muted">${esc(e.court)} ${esc(e.case)} · ${esc(e.region)} ${esc(e.type)} · ${ymd(e.saleDate)}</span></td>
+      <td>${won(e.appraisal)} →<br>${e.soldPrice ? `<b>${won(e.soldPrice)}</b> <span class="muted">(${pct(e.soldRate ?? e.soldPrice / e.appraisal)})</span>` : `<span class="muted">확인 중</span>`}
+      ${my ? `<br><span class="${e.soldPrice ? (my >= e.soldPrice ? "good" : "bad") : "muted"}">내 모의 ${won(my)}${e.soldPrice ? (my >= e.soldPrice ? " 🏆" : ` (${pct((e.soldPrice - my) / my)} 부족)`) : ""}</span>` : ""}</td></tr>`;
+  }).join("") + `</table>`;
+}
 let currentAuction = null, extraRisk = { w: 0, names: [] }, calcMode = "auction";
 function setMode(m) {
   calcMode = m;
@@ -666,11 +682,12 @@ window.mockBid = (key) => {
   const xs = mockLoad().filter(x => x.key !== a.court + "|" + a.case + "|" + a.itemNo);
   xs.unshift({ key: a.court + "|" + a.case + "|" + a.itemNo, court: a.court, case: a.case, itemNo: a.itemNo, name: a.building || a.type, region: a.region, type: a.type,
     appraisal: a.appraisal, minPrice: a.minPrice, fails: a.fails, saleDate: a.saleDate, bid, expect: expectBid(a), market: a.market || null, at: todayStr() });
-  mockSave(xs); renderMock(); $("mockCard").scrollIntoView({ behavior: "smooth" });
+  mockSave(xs); renderMock(); renderEnded(); $("mockCard").scrollIntoView({ behavior: "smooth" });
 };
 window.delMock = (i) => { if (!confirm("이 모의입찰을 지울까요?")) return; const xs = mockLoad(); xs.splice(i, 1); mockSave(xs); renderMock(); };
 function mockResult(x) {
-  const sold = SOLD.find(s => `${s.court}|${s.case}|${s.itemNo}` === x.key);
+  const e = ENDED.find(s => `${s.court}|${s.case}|${s.itemNo}` === x.key && s.soldPrice);
+  const sold = SOLD.find(s => `${s.court}|${s.case}|${s.itemNo}` === x.key) || (e && { price: e.soldPrice, rate: e.soldRate ?? e.soldPrice / e.appraisal });
   if (sold) {
     const gap = (x.bid - sold.price) / sold.price;
     return x.bid >= sold.price ? { s: "win", t: `🏆 낙찰 성공 — 실제 낙찰가 ${won(sold.price)}보다 ${won(x.bid - sold.price)} 높게 씀${gap > 0.05 ? " (너무 비싸게 썼을 수도)" : ""}` }
@@ -681,10 +698,22 @@ function mockResult(x) {
   if (x.saleDate >= todayStr()) return { s: "wait", t: `매각일 ${ymd(x.saleDate)} 대기 중` };
   return { s: "check", t: "결과 확인 중 (법원 결과가 모이면 자동 표시, 취하·변경일 수도)" };
 }
+function cleanMock() {  // 매각일 7일 지난 모의입찰은 목록에서 빼고 성적만 남김
+  const d = new Date(Date.now() + 9 * 3600e3 - 7 * 864e5), cut = d.toISOString().slice(0, 10).replace(/-/g, "");
+  let hist; try { hist = JSON.parse(localStorage.getItem("mockHistory") || "null") || { n: 0, win: 0, lose: 0 }; } catch (e) { hist = { n: 0, win: 0, lose: 0 }; }
+  const keep = [];
+  mockLoad().forEach(x => {
+    const r = mockResult(x);
+    if (x.saleDate && x.saleDate < cut && r.s !== "fail") { hist.n++; if (hist[r.s] != null) hist[r.s]++; } else keep.push(x);
+  });
+  mockSave(keep); try { localStorage.setItem("mockHistory", JSON.stringify(hist)); } catch (e) {}
+  return hist;
+}
 function renderMock() {
-  const xs = mockLoad(); $("mockCard").style.display = xs.length ? "block" : "none"; if (!xs.length) return;
+  const hist = cleanMock(), xs = mockLoad();
+  $("mockCard").style.display = xs.length || hist.n ? "block" : "none"; if (!xs.length && !hist.n) return;
   const rs = xs.map(mockResult), done = rs.filter(r => r.s === "win" || r.s === "lose");
-  $("mockSummary").innerHTML = `총 ${xs.length}건 · 결과 나온 것 ${done.length}건${done.length ? ` · 낙찰 ${done.filter(r => r.s === "win").length}건` : ""}`;
+  $("mockSummary").innerHTML = `진행 ${xs.length}건 · 결과 나온 것 ${done.length}건${done.length ? ` · 낙찰 ${done.filter(r => r.s === "win").length}건` : ""}${hist.n ? `<br>지난 기록(7일 지나 정리됨): ${hist.n}건 중 낙찰 ${hist.win}건 · 패찰 ${hist.lose}건` : ""}`;
   const col = { win: "good", lose: "bad", fail: "warn", wait: "muted", check: "muted" };
   $("mockList").innerHTML = `<table><tr><th>물건</th><th>내 가격</th><th>결과</th></tr>` + xs.map((x, i) =>
     `<tr><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.court)} ${esc(x.case)} · ${esc(x.region)}</span></td>
@@ -988,14 +1017,14 @@ function initLayerChips() {
 Promise.all(["trades", "auction", "onbid", "sold"].map(n =>
   fetch(`data/${n}.json?` + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)))
 .then(([t, a, o, sd]) => {
-  complexes = t?.complexes || []; dongs = t?.dongs || []; auctions = a?.items || []; onbids = o?.items || [];
+  complexes = t?.complexes || []; dongs = t?.dongs || []; auctions = a?.items || []; ENDED = a?.ended || []; onbids = o?.items || [];
   SOLD = sd?.items || []; buildSoldStats(); renderSold(sd);
   complexes.forEach((c, i) => { c.type = c.type || "아파트"; c._i = i; });
   // 법원 용도가 "연립주택,다세대,빌라"처럼 여러 개면 '기타'로 들어오던 것 보정
   auctions.forEach(a => { if (/다가구/.test(a.usage || "")) a.type = "다가구"; });
   auctions.forEach(a => { if (a.type === "기타" && /다세대|연립|빌라/.test(a.usage || "") && !/근린|상가|공장|토지/.test(a.usage || "")) a.type = "다세대"; });
   auctions.forEach(classify);
-  renderMock();
+  renderMock(); renderEnded();
   const missing = t?.status ? Object.entries(t.status).filter(([, s]) => s !== "ok").map(([k]) => k) : [];
   $("updated").innerHTML = t ? `업데이트 ${t.updated} · 경매 ${auctions.length}건 · 실거래 ${complexes.reduce((s, c) => s + c.count, 0).toLocaleString()}건` +
     (missing.length ? `<br>활용신청 필요: ${missing.join(", ")}` : "") : "아직 데이터가 없습니다.";
