@@ -106,6 +106,7 @@ RENT = {
     "아파트": ("RTMSDataSvcAptRent/getRTMSDataSvcAptRent", "aptNm"),
     "연립다세대": ("RTMSDataSvcRHRent/getRTMSDataSvcRHRent", "mhouseNm"),
     "오피스텔": ("RTMSDataSvcOffiRent/getRTMSDataSvcOffiRent", "offiNm"),
+    "단독다가구": ("RTMSDataSvcSHRent/getRTMSDataSvcSHRent", None),  # 15126472 — 원룸 월세 시세용
 }
 
 
@@ -134,8 +135,8 @@ def fetch_rent(kind: str, lawd_cd: str, ymd: str) -> list[dict]:
         items = root.findall(".//item")
         for it in items:
             rows.append({
-                "kind": kind, "name": (it.findtext(name_f) or "").strip(), "dong": (it.findtext("umdNm") or "").strip(),
-                "area": to_float(it.findtext("excluUseAr")),
+                "kind": kind, "name": (it.findtext(name_f) or "").strip() if name_f else "", "dong": (it.findtext("umdNm") or "").strip(),
+                "area": to_float(it.findtext("excluUseAr") or it.findtext("totalFloorAr") or it.findtext("contractArea")),
                 "deposit": to_int(it.findtext("deposit")), "rent": to_int(it.findtext("monthlyRent")),
             })
         if page * 1000 >= to_int(root.findtext(".//totalCount")) or not items:
@@ -144,8 +145,26 @@ def fetch_rent(kind: str, lawd_cd: str, ymd: str) -> list[dict]:
     return rows
 
 
+RENT_DONG: dict = {}  # (종류, 지역, 동, 평형대) → 동 전체 전월세 중간값 (같은 건물 자료가 없을 때 사용)
+
+
+def _rent_stat(rs: list[dict]) -> dict:
+    je = [r["deposit"] for r in rs if r["rent"] == 0]
+    wo = [r for r in rs if r["rent"] > 0]
+    return {"jeonse": int(statistics.median(je)) if je else None, "jn": len(je),
+            "wolDep": int(statistics.median([r["deposit"] for r in wo])) if wo else None,
+            "wolRent": int(statistics.median([r["rent"] for r in wo])) if wo else None, "wn": len(wo)}
+
+
 def attach_rents(complexes: list[dict], region: str, rows: list[dict]) -> None:
     """단지·평형대별 전세 보증금 중간값, 월세(보증금·월세) 중간값을 붙임."""
+    dong_groups: dict[tuple, list[dict]] = {}
+    for r in rows:
+        if r["area"]:
+            band = "원룸" if r["kind"] == "단독다가구" and r["area"] <= 33 else area_band(r["area"])
+            dong_groups.setdefault((r["kind"], region, r["dong"], band), []).append(r)
+    for key, rs in dong_groups.items():
+        RENT_DONG["|".join(key)] = _rent_stat(rs)
     groups: dict[tuple, dict[str, list[dict]]] = {}
     for r in rows:
         if r["area"]:
@@ -452,6 +471,8 @@ def katec_to_wgs84(x, y):
 
 
 def classify(scls: str, usg: str) -> str:
+    if "다가구" in (usg or ""):  # 원룸건물 — 법원 분류가 토지·단독으로 섞여 와서 용도로 먼저 구분
+        return "다가구"
     s = (scls or "").strip()
     if s in SCLS_TYPE:
         return SCLS_TYPE[s]
@@ -500,12 +521,14 @@ def build_auction_item(r: dict, region: str) -> dict:
     # "인수되는 권리 없음"처럼 부정 문장은 위험 신호에서 뺌
     clauses = [c for c in re.split(r"[,.\n/;]", note) if not re.search(r"없음|없다|없는|해당\s*없", c)]
     risks = [(n, w) for n, words, w in RISK_WORDS if any(x in c for c in clauses for x in words)]
+    if "다가구" in (r.get("dspslUsgNm") or ""):
+        risks.append(("원룸건물: 임차인 여러 명 — 대항력·보증금 인수 꼭 확인", 15))
     fails = to_int(r.get("yuchalCnt"))
     rate = (minimum / appraisal) if appraisal else 1
     item_type = classify(r.get("sclsUtilCd", ""), r.get("dspslUsgNm", ""))
     # 주거용이 감정가 절반 밑으로 떨어졌으면 대항력 있는 임차인 보증금 인수인 경우가 많음
     # (예: 2025타경42505 안성 동광아파트 — 비고는 비었지만 임차인 보증금 1.8억 인수)
-    if item_type in ("아파트", "연립", "다세대", "오피스텔", "단독") and rate < 0.5:
+    if item_type in ("아파트", "연립", "다세대", "오피스텔", "단독", "다가구") and rate < 0.5:
         risks.append(("최저가 50% 미만 — 임차인 보증금 인수 의심", 35))
     if fails >= 5:  # 유찰이 너무 많으면 비고에 안 나온 인수 권리·하자가 있는 경우가 많음
         risks.append(("유찰 과다 (숨은 하자 의심)", 25))
@@ -530,44 +553,71 @@ def norm(s: str) -> str:
     return re.sub(r"[\s()（）\-·.]|아파트|APT|apt|단지|\d+차", "", s or "")
 
 
+def _median(vals):
+    vals = [v for v in vals if v]
+    return statistics.median(vals) if vals else None
+
+
 def match_market(item: dict, complexes: list[dict]) -> None:
-    """같은 동·비슷한 이름 단지의 실거래로 시세 추정 → 예상 수익률 (기본 비용 가정)."""
+    """시세 추정 순서: ① 같은 동·비슷한 이름 단지 ② 같은 지번 건물 ③ (빌라·오피스텔) 같은 동 평당가 중간값."""
     kind_map = {"아파트": "아파트", "연립": "연립다세대", "다세대": "연립다세대", "오피스텔": "오피스텔"}
     kind = kind_map.get(item["type"])
+    for k in ("market", "marketFrom", "profit", "roi", "roe", "jeonse", "wolDep", "wolRent", "rentFrom", "marketApprox", "roomDep", "roomRent", "roomFrom"):
+        item.pop(k, None)
     item["market"] = None
+    if item["type"] == "다가구":
+        rd = RENT_DONG.get("|".join(("단독다가구", item["region"], item["dong"], "원룸")))
+        if rd and rd["wn"] >= 2:
+            item.update({"roomDep": rd["wolDep"], "roomRent": rd["wolRent"], "roomFrom": f"{item['dong']} 원룸 월세 {rd['wn']}건 중간값"})
+        return
     if not kind or not item["minPrice"]:
         return
+    same = [c for c in complexes if c["type"] == kind and c["region"] == item["region"] and c["dong"] == item["dong"]]
     b = norm(item["building"])
-    best = None
-    for c in complexes:
-        if c["type"] == kind and c["region"] == item["region"] and c["dong"] == item["dong"]:
-            a = norm(c["apt"])
-            if a and b and (a in b or b in a):
-                best = c
-                break
-    if not best:
-        return
-    if item["area"]:
-        band = min(best["bands"], key=lambda x: abs(x["area"] - item["area"]))
-        market = band["median"] if abs(band["area"] - item["area"]) <= 5 else band["perPyeong"] * item["area"] / PYEONG
+    best = next((c for c in same if norm(c["apt"]) and b and (norm(c["apt"]) in b or b in norm(c["apt"]))), None)
+    if not best:  # 건물 이름이 달라도 지번이 같으면 같은 건물
+        addr = " " + re.sub(r"[(),]", " ", item.get("address", "")) + " "
+        best = next((c for c in same if c.get("jibun") and f" {c['jibun']} " in addr), None)
+    area = item["area"]
+    rent = None
+    if best:
+        if area:
+            band = min(best["bands"], key=lambda x: abs(x["area"] - area))
+            market = band["median"] if abs(band["area"] - area) <= 5 else band["perPyeong"] * area / PYEONG
+        else:
+            band = best["bands"][0]
+            market = band["median"]
+        src = f"{best['apt']} {band['band']} 실거래 {band['count']}건"
+        if best.get("rents"):
+            rent = min(best["rents"], key=lambda x: abs(x["area"] - (area or band["area"])))
+            if abs(rent["area"] - (area or band["area"])) > 8:
+                rent = None
+            if rent:
+                rent = dict(rent, src=f"{best['apt']} {rent['band']} 전세 {rent['jn']}건·월세 {rent['wn']}건")
+    elif kind != "아파트" and area:
+        # 빌라·오피스텔은 같은 건물 거래가 드물어 같은 동 평균으로 추정 (참고용)
+        band_name = area_band(area)
+        pp = [bd["perPyeong"] for c in same for bd in c["bands"] for _ in range(bd["count"]) if bd["perPyeong"]]
+        if len(pp) < 3:
+            return
+        market = statistics.median(pp) * area / PYEONG
+        src = f"{item['dong']} {kind} 평당 중간값 {len(pp)}건 기준 추정"
+        item["marketApprox"] = True
+        rd = RENT_DONG.get("|".join((kind, item["region"], item["dong"], band_name)))
+        if rd and rd["jn"] + rd["wn"] >= 3:
+            rent = dict(rd, src=f"{item['dong']} {kind} {band_name} 전세 {rd['jn']}건·월세 {rd['wn']}건 기준 추정")
     else:
-        band = best["bands"][0]
-        market = band["median"]
+        return
+    if rent and (rent.get("jeonse") or rent.get("wolRent")):
+        item.update({"jeonse": rent.get("jeonse") and round(rent["jeonse"]), "wolDep": rent.get("wolDep") and round(rent["wolDep"]),
+                     "wolRent": rent.get("wolRent") and round(rent["wolRent"]), "rentFrom": rent["src"]})
     bid = item["minPrice"]
     tax_rate = 0.011 if bid <= 60000 else 0.022 if bid <= 90000 else 0.033
     loan = bid * 0.7
     cost = bid * (1 + tax_rate + 0.005) + 300 + 500 + loan * 0.045  # 취득세·법무비·명도·수리·1년 이자
     profit = market * (1 - 0.005) - cost
-    rent = None
-    if best.get("rents"):
-        rent = min(best["rents"], key=lambda x: abs(x["area"] - (item["area"] or band["area"])))
-        if abs(rent["area"] - (item["area"] or band["area"])) > 8:
-            rent = None
-    if rent:
-        item.update({"jeonse": rent["jeonse"], "wolDep": rent["wolDep"], "wolRent": rent["wolRent"],
-                     "rentFrom": f"{best['apt']} {rent['band']} 전세 {rent['jn']}건·월세 {rent['wn']}건"})
     item.update({
-        "market": round(market), "marketFrom": f"{best['apt']} {band['band']} 실거래 {band['count']}건",
+        "market": round(market), "marketFrom": src,
         "profit": round(profit), "roi": round(profit / cost, 3),
         "roe": round(profit / (cost - loan), 3) if cost > loan else None,
     })
@@ -768,6 +818,7 @@ def main() -> int:
 
     if os.environ.get("COURT_ONLY") == "true":  # 법원경매만 빠르게 점검
         saved = load_json(DATA_DIR / "trades.json", {})
+        RENT_DONG.update(saved.get("rentDongs", {}))
         prev = load_json(DATA_DIR / "auction.json", {}).get("items", [])
         auction = fetch_court(saved.get("complexes", []), geo_names)
         if auction:
@@ -814,7 +865,7 @@ def main() -> int:
     attach_coords(complexes, geo_names)
     save_json("trades.json", {
         "updated": today().isoformat(), "months": CONFIG.get("months", 6),
-        "status": status, "complexes": complexes, "dongs": dongs,
+        "status": status, "complexes": complexes, "dongs": dongs, "rentDongs": RENT_DONG,
     })
 
     prev = load_json(DATA_DIR / "auction.json", {}).get("items", [])
@@ -828,7 +879,7 @@ def main() -> int:
         # 경매 목록은 이전 것을 쓰되, 새로 받은 시세·전월세로 다시 맞춰 봄 (빌라 시세 등이 새로 생긴 경우)
         old = load_json(DATA_DIR / "auction.json", {})
         for it in old.get("items", []):
-            if it.get("type") == "기타":
+            if it.get("type") == "기타" or "다가구" in it.get("usage", ""):
                 it["type"] = classify("", it.get("usage", ""))
             match_market(it, complexes)
         if old.get("items"):
