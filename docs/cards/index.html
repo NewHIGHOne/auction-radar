@@ -188,7 +188,8 @@ function links(p) {
   if (p.game === '포켓몬') a += `<a target="_blank" href="https://www.pokepolio.com/boxes">포케폴리오</a>`;
   if (p.ed === '일본판') a += `<a target="_blank" href="https://jp.mercari.com/search?keyword=${encodeURIComponent(p.name.replace(/\s*\(.*\)/, ''))}">메루카리(일본)</a>`;
   if (p.src) a += `<a target="_blank" href="${esc(p.src)}">공식 정보</a>`;
-  return `<div class="lnk">${a}</div>` + buy(p);
+  return `<div class="lnk">${a}</div>` + buy(p) + (p.ed === '일본판' ? '' :
+    `<div class="lnk"><a href="#" onclick="askPickleCard('${encodeURIComponent(p.name)}','${encodeURIComponent(p.game || '')}');return false">📞 AI 비서에게 매장 재고 확인 맡기기 (문구 복사)</a></div>`);
 }
 function buy(p) {
   const kq = encodeURIComponent(p.kq || p.name);
@@ -225,6 +226,20 @@ function card(p) {
       ${spark(p.hist)}<div class="px">${right}</div></div>
     <div>${tags}</div>${stats}${det}${links(p)}</div>`;
 }
+// 피클 같은 전화 대행 AI 비서에 붙여넣을 재고 확인 요청문 (구매는 직접)
+window.askPickleCard = (name, game) => {
+  name = decodeURIComponent(name); game = decodeURIComponent(game);
+  const t = `${game} 카드 「${name}」 한글판 박스 재고를 전화로 확인해 줘. 통화할 때 내 AI 비서라고 먼저 밝히고 짧고 정중하게 물어봐 줘.
+
+1) 내 근처 대형마트·완구점에 전화 (이마트, 트레이더스, 홈플러스, 롯데마트, 토이저러스, 카드 전문 매장 중 가까운 곳 5곳)
+ - 지금 재고가 있는지, 없으면 다음 입고 예정일
+ - 1인당 구매 제한(몇 박스까지), 가격, 오픈런 필요한지
+2) G마켓·11번가·SSG에서 정가(또는 정가에 가까운 값)로 파는 곳이 있는지 찾아줘. 웃돈 붙은 리셀 판매자는 빼고.
+3) 결과를 표로: 매장/사이트 · 재고 · 입고 예정 · 구매 제한 · 가격
+
+주의: 구매·결제·추첨 응모는 하지 말고 확인만 해 줘.`;
+  (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => alert('복사했습니다. 피클 같은 AI 비서 앱에 붙여넣으세요.')).catch(() => prompt('아래 내용을 복사하세요', t));
+};
 function renderPick() {
   const games = ['전체', '포켓몬', '원피스', '한글판', '일본판', '발매 예정'];
   $('#chips').innerHTML = games.map(g => `<button class="chip ${g === game ? 'on' : ''}" data-g="${g}">${g}</button>`).join('');
