@@ -547,6 +547,9 @@ def split_areas(txt: str) -> tuple[float, float]:
             land = v
         elif re.search(r"건물|층|주택|근린|다가구|원룸|지하|옥탑", before):
             bldg += v
+    nums = re.findall(r"([\d,.]+)\s*㎡", txt or "")
+    if not land and not bldg and len(nums) == 1:  # 이름표 없이 숫자 하나면 토지(대지) 면적
+        land = to_float(nums[0].replace(",", ""))
     return land, round(bldg, 2)
 
 
@@ -625,8 +628,13 @@ def match_market(item: dict, complexes: list[dict]) -> None:
         item.update({"landArea": land, "bldgArea": bldg,
                      "dagaguRef": {"where": where, "n": d["n"], "price": d["price"], "area": d["area"], "land": d["land"],
                                    "perBldg": d["perBldg"], "perLand": d["perLand"], "built": d["built"]}})
-        if ests:
-            item.update({"market": round(sum(ests) / len(ests)), "marketApprox": True,
+        est = sum(ests) / len(ests) if ests else 0
+        # 동네 평균 다가구와 너무 다르면(신축·상가주택·대형 등) 추정하지 않음 — 감정가 대비 0.6~1.6배만 인정
+        if est and item["appraisal"] and not (0.6 <= est / item["appraisal"] <= 1.6):
+            item["dagaguRef"]["skipped"] = round(est)
+            est = 0
+        if est:
+            item.update({"market": round(est), "marketApprox": True,
                          "marketFrom": f"{where} 다가구 거래 {d['n']}건 평당가 × " + ("대지·건물 면적" if len(ests) == 2 else "건물 면적" if bldg else "대지 면적") + " 추정"})
         return
     if not kind or not item["minPrice"]:
