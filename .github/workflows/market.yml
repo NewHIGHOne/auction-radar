@@ -22,6 +22,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: 코인·주식 데이터 수집
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
         run: python scripts/fetch_market.py
       - name: 변경 사항 저장
         run: |

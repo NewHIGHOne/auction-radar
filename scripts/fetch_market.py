@@ -4,8 +4,11 @@
 주식: 네이버 금융 차트 (막히면 야후 파이낸스로 대체)
 결과: docs/data/market.json
 """
+import io
 import json
+import os
 import re
+import zipfile
 import sys
 import time
 import urllib.parse
@@ -294,6 +297,66 @@ def yahoo_candles(code):
     return out
 
 
+# ───────────── 공시 (오픈다트) ─────────────
+
+DART_KEY = os.environ.get("DART_API_KEY", "").strip()
+DART_HOT = ["유상증자", "무상증자", "자기주식", "자사주", "최대주주", "공급계약", "전환사채", "신주인수권",
+            "합병", "분할", "영업정지", "소송", "횡령", "배임", "감자", "상장폐지", "관리종목", "투자주의",
+            "잠정실적", "영업(잠정)실적", "현금ㆍ현물배당", "현금배당", "타법인주식", "유형자산"]
+DART_BAD = ["유상증자", "전환사채", "신주인수권", "감자", "횡령", "배임", "영업정지", "상장폐지", "관리종목", "소송"]
+
+
+def dart_corp_codes():
+    body = get("https://opendart.fss.or.kr/api/corpCode.xml", {"crtfc_key": DART_KEY}, raw=True, timeout=60)
+    xml = zipfile.ZipFile(io.BytesIO(body)).read("CORPCODE.xml").decode("utf-8", "ignore")
+    out = {}
+    for blk in re.findall(r"<list>(.*?)</list>", xml, re.S):
+        cc = re.search(r"<corp_code>(\d+)</corp_code>", blk)
+        sc = re.search(r"<stock_code>\s*(\d{6})\s*</stock_code>", blk)
+        if cc and sc:
+            out[sc.group(1)] = cc.group(1)
+    return out
+
+
+def dart_filings(items):
+    if not DART_KEY:
+        print("DART_API_KEY 없음 → 공시 건너뜀")
+        return
+    try:
+        codes = dart_corp_codes()
+    except Exception as e:  # noqa: BLE001
+        print("오픈다트 기업코드 실패:", e)
+        return
+    end = datetime.now(KST)
+    bgn = (end - timedelta(days=30)).strftime("%Y%m%d")
+    for it in items:
+        cc = codes.get(it["sym"])
+        if not cc:
+            continue
+        try:
+            d = get("https://opendart.fss.or.kr/api/list.json",
+                    {"crtfc_key": DART_KEY, "corp_code": cc, "bgn_de": bgn, "end_de": end.strftime("%Y%m%d"), "page_count": 15})
+        except Exception as e:  # noqa: BLE001
+            print(it["name"], "공시 실패:", e)
+            continue
+        rows = []
+        for x in d.get("list", []) or []:
+            nm = re.sub(r"\s+", " ", x.get("report_nm", "")).strip()
+            hot = any(k in nm for k in DART_HOT)
+            bad = any(k in nm for k in DART_BAD)
+            rows.append({"d": x.get("rcept_dt", ""), "nm": nm, "no": x.get("rcept_no", ""), "hot": hot, "bad": bad})
+        it["filings"] = rows[:10]
+        recent = [r for r in rows if r["hot"] and r["d"] >= (end - timedelta(days=7)).strftime("%Y%m%d")]
+        if recent:
+            a = it["tf"]["1d"]
+            if any(r["bad"] for r in recent):
+                a["signals"].append("악재성 공시"); a["score"] -= 1
+            else:
+                a["signals"].append("주요 공시"); a["score"] += 1
+        time.sleep(0.15)
+    print("공시 붙임:", sum(1 for it in items if it.get("filings")))
+
+
 def stocks():
     items, srcs = [], set()
     for s in CFG["stocks"]:
@@ -315,6 +378,7 @@ def stocks():
         if a:
             items.append({"sym": short, "code": code, "name": s["name"], "tf": {"1d": a}})
         time.sleep(0.2)
+    dart_filings(items)
     print(f"주식 {len(items)}개 ({', '.join(sorted(srcs))})")
     return {"source": " · ".join(sorted(srcs)) or "-", "items": items}
 

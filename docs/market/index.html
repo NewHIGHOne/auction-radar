@@ -100,6 +100,7 @@
     <b>프랙탈 돌파</b> — 마지막 프랙탈 고점(저항)을 이번 봉에 처음 넘음 (+2) · <b>저항 위</b> 이미 넘어 있음 (+1)<br>
     <b>과매도</b> — RSI(상대강도지수) 30 이하 (+1) · <b>과열</b> RSI 75 이상 (−1)<br>
     <b>지지 이탈</b> — 마지막 프랙탈 저점(지지) 아래로 내려감 (−2)<br>
+    <b>주요 공시</b> — 최근 7일 안에 자사주·공급계약·잠정실적 같은 공시 (+1) · <b>악재성 공시</b> 유상증자·전환사채·소송 등 (−1)<br>
     추세가 <b>상승</b>(가격 > 20일 평균 > 60일 평균)이면 +1
     <h3>프랙탈(Fractal, 꺾이는 점)</h3>
     5개 봉 중 가운데 봉이 양옆보다 높으면 고점(저항), 낮으면 저점(지지)으로 봅니다. 확정에 2봉이 더 필요해서 조금 늦게 나타납니다.
@@ -116,8 +117,8 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let D = null, tab = 'coins', sig = '';
-const SIGS = ['전략 조합','골든존','거래량 급증','프랙탈 돌파','과매도','지지 이탈'];
-const TAGC = {'전략 조합':'p','골든존':'y','거래량 급증':'b','프랙탈 돌파':'g','저항 위':'g','과매도':'b','지지 이탈':'r','과열':'r'};
+const SIGS = ['전략 조합','골든존','거래량 급증','프랙탈 돌파','과매도','지지 이탈','주요 공시','악재성 공시'];
+const TAGC = {'전략 조합':'p','골든존':'y','거래량 급증':'b','프랙탈 돌파':'g','저항 위':'g','과매도':'b','지지 이탈':'r','과열':'r','주요 공시':'b','악재성 공시':'r'};
 
 function fmtP(v, krw) {
   if (v == null) return '-';
@@ -185,6 +186,7 @@ function card(it) {
         ${krw ? '' : `<tr><th>펀딩비</th><td class="${cls(it.funding)}">${it.funding == null ? '-' : pct(it.funding, 4)}</td><th>점수</th><td>${a.score}</td></tr>`}
       </table>
       ${fibTable(a, krw)}
+      ${it.filings && it.filings.length ? '<table><tr><th>최근 공시 (30일)</th></tr>' + it.filings.map(f => `<tr><td><span class="muted">${esc(f.d.slice(4,6))}.${esc(f.d.slice(6))}</span> <a style="color:${f.bad ? '#ff8a8d' : f.hot ? '#7fb2ff' : 'var(--text)'}" href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${esc(f.no)}">${esc(f.nm)}</a></td></tr>`).join('') + '</table>' : ''}
       <div class="lnk">${links}</div>
     </details>
   </div>`;
