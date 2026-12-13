@@ -60,7 +60,7 @@
 </head>
 <body>
 <header>
-  <h1>경매 레이더 · 경기 남부 · 춘천 <a href="cards/" style="float:right;margin-left:6px;color:#9aa3b2;font-size:12px;font-weight:500;text-decoration:none;border:1px solid #2a2f3a;padding:5px 9px;border-radius:8px">카드 →</a><a href="market/" style="float:right;color:#9aa3b2;font-size:12px;font-weight:500;text-decoration:none;border:1px solid #2a2f3a;padding:5px 9px;border-radius:8px">코인·주식 →</a></h1>
+  <h1>경매 레이더 · 경기 남부 · 춘천 <a href="buy/" style="float:right;margin-left:6px;color:#9aa3b2;font-size:12px;font-weight:500;text-decoration:none;border:1px solid #2a2f3a;padding:5px 9px;border-radius:8px">구매대행 →</a><a href="cards/" style="float:right;margin-left:6px;color:#9aa3b2;font-size:12px;font-weight:500;text-decoration:none;border:1px solid #2a2f3a;padding:5px 9px;border-radius:8px">카드 →</a><a href="market/" style="float:right;color:#9aa3b2;font-size:12px;font-weight:500;text-decoration:none;border:1px solid #2a2f3a;padding:5px 9px;border-radius:8px">코인·주식 →</a></h1>
   <div class="updated" id="updated">데이터 불러오는 중…</div>
 </header>
 <nav>
@@ -668,7 +668,7 @@ function calc() {
   const cgt = profit > 0 ? profit * cgtRate : 0, after = profit - cgt;
   const cgtNote = h < 12 ? "1년 미만 단기세율" : h < 24 ? "2년 미만 단기세율" : housing ? "2년↑ 1주택이면 비과세 (다주택은 과세)" : "2년↑ 누진세율 대략";
   const cls = (v) => v > 0.1 ? "good" : v > 0 ? "warn" : "bad";
-  $("calcResult").innerHTML = (mismatch ? `<div class="stat" style="grid-column:1/-1;border-color:#e5484d"><div class="bad"><b>⚠ 숫자가 서로 맞지 않습니다</b></div><div class="muted" style="margin-top:4px">입찰가 ${won(bid)}가 시세 ${won(market)}보다 훨씬 큽니다. 다른 물건의 감정가가 남아 있거나, 시세가 다른 평형·단지 것일 수 있습니다. 감정가·입찰가·시세가 같은 집인지 확인하세요. 아래 결과는 믿지 마세요.</div><div class="btns"><button class="act sub" onclick="resetCalc()">전부 지우고 새로 계산</button></div></div>` : "") + `
+  $("calcResult").innerHTML = (mismatch ? `<div class="stat" style="grid-column:1/-1;border-color:#e5484d"><div class="bad"><b>⚠ 숫자가 서로 맞지 않습니다</b></div><div class="muted" style="margin-top:4px">입찰가(${won(bid)})가 시세(${won(market)})보다 훨씬 큽니다. 다른 물건의 감정가가 남아 있거나, 시세가 다른 평형·단지 것일 수 있습니다. 감정가·입찰가·시세가 같은 집인지 확인하세요. 아래 결과는 믿지 마세요.</div><div class="btns"><button class="act sub" onclick="resetCalc()">전부 지우고 새로 계산</button></div></div>` : "") + `
     <div class="stat"><div class="muted">현재 최저가 (계산)</div><div class="v">${won(minPrice)}</div><div class="muted">감정가의 ${pct(minPrice / appraisal)}</div></div>
     <div class="stat"><div class="muted">입찰가 (시세 대비)</div><div class="v">${won(bid)}</div><div class="muted">시세의 ${pct(bid / market)}</div></div>
     <div class="stat"><div class="muted">총 투입 비용</div><div class="v">${won(totalCost)}</div><div class="muted">세금 ${won(tax)} · 이자 ${won(interest)}</div></div>

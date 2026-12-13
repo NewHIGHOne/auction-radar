@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>구매대행 레이더</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e8eaef; --sub:#9aa3b2; --accent:#3d8bfd; }
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:12px 16px 0; display:flex; align-items:flex-start; gap:6px; }
+  header div { flex:1; }
+  h1 { font-size:18px; margin:0 0 2px; }
+  .updated { color:var(--sub); font-size:12px; }
+  header a { color:var(--sub); font-size:12px; text-decoration:none; border:1px solid var(--line); padding:6px 8px; border-radius:8px; white-space:nowrap; }
+  nav { display:flex; gap:6px; padding:10px 16px; position:sticky; top:0; background:var(--bg); z-index:10; border-bottom:1px solid var(--line); }
+  nav button { flex:1; padding:10px 0; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--sub); font-size:13px; font-weight:600; }
+  nav button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  main { padding:12px 16px 40px; max-width:900px; margin:0 auto; }
+  .box { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:10px; }
+  .box h3 { margin:0 0 10px; font-size:15px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  label { display:block; font-size:12px; color:var(--sub); margin:0 0 4px; }
+  select, input { width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:#11141a; color:var(--text); font-size:16px; }
+  .res { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .st { background:#11141a; border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .st i { display:block; font-style:normal; color:var(--sub); font-size:12px; }
+  .st b { font-size:18px; }
+  .gd { color:#5fdc8f; } .bd { color:#ff8a8d; } .wn { color:#f5c451; }
+  .muted { color:var(--sub); font-size:12px; line-height:1.6; }
+  .note { font-size:12px; color:var(--sub); margin-top:10px; line-height:1.65; }
+  .warn { background:#2a2410; border:1px solid #5a4a1a; color:#f5c451; border-radius:10px; padding:10px; font-size:13px; margin-top:10px; line-height:1.6; }
+  .bad { background:#3a1d20; border:1px solid #6a2a2f; color:#ff8a8d; border-radius:10px; padding:10px; font-size:13px; margin-top:10px; line-height:1.6; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  td, th { padding:8px 4px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { color:var(--sub); font-weight:500; }
+  td a, .box a { color:#7fb2ff; }
+  .tag { display:inline-block; font-size:11px; padding:2px 7px; border-radius:6px; font-weight:700; }
+  .t-ok { background:#15331f; color:#5fdc8f; } .t-w { background:#3a2e10; color:#f5c451; } .t-no { background:#3a1d20; color:#ff8a8d; }
+  .btn { display:inline-block; padding:11px 14px; border-radius:10px; border:0; background:var(--accent); color:#fff; font-size:14px; font-weight:700; margin-top:10px; }
+  .btn.sub { background:#262a33; color:var(--text); }
+  .lnk { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .lnk a { flex:1 1 30%; text-align:center; text-decoration:none; padding:10px 4px; border-radius:10px; background:#262a33; color:var(--text); font-size:12px; font-weight:600; }
+  .news a { display:block; text-decoration:none; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:8px; }
+  .news b { font-size:14px; display:block; margin-bottom:4px; }
+  .guide { line-height:1.75; font-size:14px; }
+  .guide h3 { margin:14px 0 4px; } .guide h3:first-child { margin-top:0; }
+  .empty { padding:24px 8px; text-align:center; color:var(--sub); font-size:13px; }
+  @media (max-width:420px) { nav button { font-size:12px; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>구매대행 레이더</h1>
+    <div class="updated" id="updated">불러오는 중…</div>
+  </div>
+  <a href="../">경매 →</a>
+  <a href="../cards/">카드 →</a>
+</header>
+<nav>
+  <button data-tab="calc" class="on">마진 계산</button>
+  <button data-tab="list">상품 후보</button>
+  <button data-tab="check">판매 가능?</button>
+  <button data-tab="news">정책 뉴스</button>
+  <button data-tab="guide">보는 법</button>
+</nav>
+<main>
+  <section id="v-calc">
+    <div class="box">
+      <h3>상품 원가</h3>
+      <div class="grid2">
+        <div><label>소싱처</label><select id="src"><option>1688</option><option>타오바오</option><option>기타</option></select></div>
+        <div><label>상품 가격 (위안)</label><input id="p" type="number" inputmode="decimal" value="48"></div>
+        <div><label>중국 내 배송비 (위안)</label><input id="s" type="number" inputmode="decimal" value="0"></div>
+        <div><label>해외결제 수수료 (%)</label><input id="fxfee" type="number" inputmode="decimal" value="3"></div>
+        <div><label>국제배송비 (원)</label><input id="ship" type="number" inputmode="numeric" value="7500"></div>
+        <div><label>배대지 수수료 (원)</label><input id="agent" type="number" inputmode="numeric" value="1500"></div>
+        <div><label>1위안 = 원</label><input id="cny" type="number" inputmode="decimal" step="0.1" value="205"></div>
+        <div><label>판매 카테고리</label><select id="cat"></select></div>
+      </div>
+    </div>
+    <div class="box">
+      <h3>판매</h3>
+      <div class="grid2">
+        <div><label>판매처</label><select id="plat"><option value="5.8">스마트스토어 (약 5.8%)</option><option value="10.8">쿠팡 (최대 10.8%)</option><option value="custom">직접 입력</option></select></div>
+        <div><label>판매 수수료 (%)</label><input id="platPct" type="number" inputmode="decimal" value="5.8"></div>
+        <div><label>목표 마진 (%)</label><input id="target" type="number" inputmode="decimal" value="25"></div>
+        <div><label>판매가 (원, 빈칸=권장가)</label><input id="price" type="number" inputmode="numeric" placeholder="권장가 자동"></div>
+      </div>
+    </div>
+    <div class="res" id="res"></div>
+    <div id="resWarn"></div>
+    <div class="note">※ 간이과세 구매대행은 고객 결제액 전체가 아니라 남는 돈(대행 수수료)에만 부가세가 붙어 약 1.5%로 계산했습니다. 광고비·반품비는 넣지 않았으니 실제로는 더 적게 남습니다.</div>
+    <button class="btn" onclick="addFromCalc()">이 상품 후보에 저장</button>
+  </section>
+
+  <section id="v-list" hidden>
+    <div class="box">
+      <h3>저장한 상품 후보</h3>
+      <div id="list"></div>
+      <button class="btn sub" onclick="copyList()">목록 복사 (Claude에게 붙여넣기)</button>
+      <div class="note">마진 계산 탭에서 숫자를 넣고 [이 상품 후보에 저장]을 누르면 여기에 쌓입니다. 이 휴대폰에만 저장됩니다. 목록을 복사해 Claude에게 보내면 시세·인증·경쟁 상황을 같이 검토해 드립니다.</div>
+    </div>
+  </section>
+
+  <section id="v-check" hidden>
+    <div class="box">
+      <h3>이 카테고리 팔아도 되나요?</h3>
+      <div id="checkTable"></div>
+      <div class="note">※ 같은 카테고리라도 품목마다 다릅니다. 애매하면 아래 세이프티코리아에서 품목을 검색해 안전인증·안전확인·공급자적합성확인 중 무엇인지 확인하세요.</div>
+      <div class="lnk">
+        <a target="_blank" href="https://www.safetykorea.kr/">세이프티코리아 (KC 조회)</a>
+        <a target="_blank" href="https://www.foodsafetykorea.go.kr/">식품안전나라 (위해식품)</a>
+        <a target="_blank" href="https://www.kipris.or.kr/">키프리스 (상표·디자인권)</a>
+        <a target="_blank" href="https://unipass.customs.go.kr/">관세청 유니패스</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-news" hidden><div id="news" class="news"></div></section>
+
+  <section id="v-guide" hidden>
+    <div class="box guide">
+      <h3>쓰는 순서</h3>
+      1) 1688·타오바오에서 상품을 찾으면 <b>마진 계산</b>에 위안 가격과 카테고리를 넣습니다.<br>
+      2) <b>예상 순이익</b>이 건당 3,000원 이상이고, 카테고리가 초록(판매 가능)일 때만 <b>상품 후보에 저장</b>합니다.<br>
+      3) 후보가 쌓이면 목록을 복사해 Claude에게 보내세요. 국내 경쟁 가격과 상표권 문제를 같이 확인해 드립니다.<br>
+      4) 확인이 끝난 상품만 스마트스토어·쿠팡에 올립니다. 수만 개를 한꺼번에 올리는 방식은 2026년부터 막혔습니다.
+      <h3>2026년에 바뀐 규칙</h3>
+      · <b>네이버</b>: 해외상품을 팔려면 관세청 전자상거래 업체부호 등록이 필요합니다(여나는 해외직구대행업 사업자라 등록 가능). 직전 3개월 판매 500만 원 또는 100건 미만이면 등록 한도가 1,000개입니다.<br>
+      · <b>쿠팡</b>: 2026년 12월 14일부터 주마다 새로 올릴 수 있는 수와 전체 유지 개수에 한도가 생겼습니다.<br>
+      · 그래서 <b>잘 팔릴 상품 몇백 개를 골라 올리는 방식</b>이 맞습니다. 이 레이더는 그 고르는 일을 돕는 도구입니다.
+      <h3>꼭 넣어야 하는 고지 문구 (KC마크 없는 안전관리대상 생활용품)</h3>
+      "이 제품은 구매대행을 통하여 유통되는 제품임", "이 제품은 「전기용품 및 생활용품 안전관리법」에 따른 안전관리대상 제품임"을 상품마다 적습니다.
+      <h3>현실적인 수익</h3>
+      건당 1,500~5,000원 남는 구조가 흔합니다. 1년 이상 꾸준히 해야 월 100만 원 이상을 기대할 수 있고, 처음 3개월은 적자이거나 소액입니다.
+    </div>
+  </section>
+</main>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won = v => v == null || isNaN(v) ? '-' : Math.round(v).toLocaleString('ko-KR') + '원';
+let D = { usd: 1450, cny: 205, news: [] };
+
+// 판매 가능 여부 (2026 기준 공개 자료 요약 — 품목마다 다르니 세이프티코리아로 최종 확인)
+const CATS = [
+  ['일반 생활용품 (수납·청소·잡화)', 'ok', '대부분 가능. 안전관리대상이면 구매대행 고지 문구를 넣으세요.'],
+  ['의류·가방·신발 (브랜드 없음)', 'ok', '가능. 유명 브랜드명·로고·캐릭터가 있으면 상표권·디자인권 침해로 통관 폐기·계정 정지.'],
+  ['인테리어·가구 소품', 'w', '독특한 디자인은 디자인권 등록 여부 확인 (키프리스).'],
+  ['자동차·자전거 용품 (전기 없음)', 'ok', '대체로 가능. 전기가 들어가면 아래 전기용품 기준.'],
+  ['반려동물 용품 (사료·간식 제외)', 'w', '용품은 가능. 사료·간식·영양제는 금지 성분이 많아 피하세요.'],
+  ['주방 식기·텀블러 (입에 닿는 것)', 'no', '식품용 기구는 식약처 수입신고 대상 — 허가 없이 구매대행 판매 불가로 보세요.'],
+  ['전기·전자 (충전기·어댑터·LED·콘센트)', 'no', '안전인증 대상이 많아 KC 없으면 판매 금지·리콜·과태료 위험. KC마크 있는 제품만.'],
+  ['전기 공사 자재 (전선·스위치·수전)', 'no', '판매 금지 품목이 많고 계정 정지 위험.'],
+  ['어린이 제품 (13세 이하 사용)', 'no', 'KC 없으면 구매대행도 금지 — 전안법 같은 특례가 없습니다. 캐릭터·동물 그림만 있어도 어린이 제품으로 볼 수 있음.'],
+  ['화장품', 'w', '책임판매업 등록·표시 의무. 초보는 피하는 편이 안전.'],
+  ['식품·건강기능식품·영양제', 'no', '수입신고·한글 표시 의무, 금지 성분 통관 폐기. 초보는 제외.'],
+  ['의약품·의료기기 (저주파 마사지기 등)', 'no', '허가 없이 판매 시 처벌 위험. 제외.'],
+  ['캐릭터·유명 브랜드 상품', 'no', '지재권 침해품은 수량 관계없이 통관 금지·폐기.'],
+];
+const ST = { ok: ['판매 가능', 't-ok'], w: ['주의', 't-w'], no: ['피하세요', 't-no'] };
+$('#cat').innerHTML = CATS.map((c, i) => `<option value="${i}">${c[1] === 'ok' ? '✅' : c[1] === 'w' ? '⚠️' : '⛔'} ${esc(c[0])}</option>`).join('');
+$('#checkTable').innerHTML = `<table><tr><th>카테고리</th><th>판단</th></tr>${CATS.map(c =>
+  `<tr><td><b>${esc(c[0])}</b><div class="muted">${esc(c[2])}</div></td><td><span class="tag ${ST[c[1]][1]}">${ST[c[1]][0]}</span></td></tr>`).join('')}</table>`;
+
+const v = id => parseFloat($(id).value) || 0;
+function compute() {
+  const cny = v('#cny'), plat = v('#platPct') / 100, m = v('#target') / 100;
+  const goods = (v('#p') + v('#s')) * cny;
+  const cost = goods * (1 + v('#fxfee') / 100) + v('#ship') + v('#agent');
+  // 순이익 = P − 원가 − 판매수수료 − 간이 부가세(남는 돈 × 1.5%)
+  const denom = 1 - plat - 0.015 - m;
+  const rec = denom > 0 ? Math.ceil(cost * 0.985 / denom / 1000) * 1000 - 100 : NaN;
+  const P = v('#price') || rec;
+  const fee = P * plat, vat = Math.max(0, (P - cost) * 0.015), net = P - cost - fee - vat;
+  const be = Math.ceil(cost * 0.985 / (1 - plat - 0.015));
+  const cat = CATS[+$('#cat').value];
+  return { cny, goods, cost, P, rec, fee, vat, net, margin: P ? net / P : 0, be, cat, usdGoods: goods / D.usd };
+}
+function calc() {
+  const r = compute();
+  const c = r.net >= 3000 ? 'gd' : r.net > 0 ? 'wn' : 'bd';
+  $('#res').innerHTML = `
+    <div class="st"><i>총 원가</i><b>${won(r.cost)}</b><div class="muted">상품 ${won(r.goods)} + 배송·수수료</div></div>
+    <div class="st"><i>${v('#price') ? '입력한 판매가' : '권장 판매가'}</i><b>${won(r.P)}</b><div class="muted">손익분기 ${won(r.be)}</div></div>
+    <div class="st"><i>건당 순이익</i><b class="${c}">${won(r.net)}</b><div class="muted">수수료 ${won(r.fee)} · 부가세 ${won(r.vat)}</div></div>
+    <div class="st"><i>실제 마진율</i><b class="${c}">${(r.margin * 100).toFixed(1)}%</b><div class="muted">하루 3건이면 월 ${won(r.net * 90)}</div></div>`;
+  let w = '';
+  if (r.cat[1] === 'no') w += `<div class="bad">⛔ <b>${esc(r.cat[0])}</b>: ${esc(r.cat[2])}</div>`;
+  else if (r.cat[1] === 'w') w += `<div class="warn">⚠️ <b>${esc(r.cat[0])}</b>: ${esc(r.cat[2])}</div>`;
+  if (r.usdGoods > 150) w += `<div class="warn">물품가격이 약 ${r.usdGoods.toFixed(0)}달러로 150달러를 넘어 고객에게 관부가세가 붙을 수 있습니다. 판매가에 포함하거나 상세페이지에 안내하세요.</div>`;
+  if (r.net > 0 && r.net < 3000) w += `<div class="warn">건당 3,000원 미만이면 광고비·반품 한 번에 적자가 됩니다. 판매가를 올리거나 다른 상품을 찾으세요.</div>`;
+  $('#resWarn').innerHTML = w;
+}
+document.querySelectorAll('#v-calc input, #v-calc select').forEach(el => el.addEventListener('input', () => {
+  if (el.id === 'plat' && el.value !== 'custom') $('#platPct').value = el.value;
+  calc();
+}));
+
+// 후보 목록 (이 휴대폰에만 저장)
+const load = () => { try { return JSON.parse(localStorage.getItem('buyList') || '[]'); } catch (e) { return []; } };
+const save = xs => { try { localStorage.setItem('buyList', JSON.stringify(xs)); } catch (e) {} };
+let LIST = load();
+window.addFromCalc = () => {
+  const name = prompt('상품 이름 (예: 접이식 수납박스)'); if (!name) return;
+  const link = prompt('1688·타오바오 상품 주소 (없으면 비워두기)') || '';
+  const r = compute();
+  LIST.unshift({ name, link, src: $('#src').value, yuan: v('#p') + v('#s'), cat: r.cat[0], st: r.cat[1], price: Math.round(r.P), net: Math.round(r.net), margin: +(r.margin * 100).toFixed(1), at: new Date().toISOString().slice(0, 10) });
+  save(LIST); renderList(); document.querySelector('[data-tab=list]').click();
+};
+window.delItem = i => { if (confirm('이 후보를 지울까요?')) { LIST.splice(i, 1); save(LIST); renderList(); } };
+function renderList() {
+  $('#list').innerHTML = LIST.length ? `<table><tr><th>상품</th><th>판매가 / 순이익</th><th></th></tr>${LIST.map((x, i) =>
+    `<tr><td><b>${x.link ? `<a target="_blank" href="${esc(x.link)}">${esc(x.name)}</a>` : esc(x.name)}</b><div class="muted">${esc(x.src)} ${x.yuan}위안 · ${esc(x.cat)} <span class="tag ${ST[x.st][1]}">${ST[x.st][0]}</span></div></td>
+     <td>${won(x.price)}<br><b class="${x.net >= 3000 ? 'gd' : x.net > 0 ? 'wn' : 'bd'}">${won(x.net)}</b> (${x.margin}%)</td>
+     <td><button class="btn sub" style="margin:0;padding:6px 9px" onclick="delItem(${i})">×</button></td></tr>`).join('')}</table>`
+    : '<div class="empty">아직 저장한 후보가 없습니다.</div>';
+}
+window.copyList = () => {
+  const t = '구매대행 후보 검토 부탁해\n' + LIST.map(x => `- ${x.name} | ${x.src} ${x.yuan}위안 | ${x.cat} | 판매가 ${x.price}원 | 순이익 ${x.net}원 (${x.margin}%) ${x.link}`).join('\n');
+  (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => alert('복사했습니다. Claude 채팅에 붙여넣으세요.')).catch(() => prompt('아래 내용을 복사하세요', t));
+};
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== 'v-' + b.dataset.tab);
+  scrollTo(0, 0);
+});
+
+renderList(); calc();
+fetch('../data/buy.json?t=' + Date.now()).then(r => r.json()).then(d => {
+  D = d;
+  $('#updated').textContent = `1위안=${d.cny}원 · 1달러=${d.usd}원 · 업데이트 ${d.updated.slice(5, 16).replace('T', ' ')}`;
+  $('#cny').value = d.cny; calc();
+  $('#news').innerHTML = (d.news || []).map(x => `<a target="_blank" href="${esc(x.url)}"><b>${esc(x.t)}</b><span class="muted">${esc(x.ts.slice(0, 16).replace('T', ' '))} · ${esc(x.d)} · ${esc(x.q)}</span></a>`).join('')
+    || '<div class="empty">첫 자동 업데이트 후 구매대행·플랫폼 정책 뉴스가 여기 모입니다.</div>';
+}).catch(() => { $('#updated').textContent = '환율은 기본값(1위안=205원)으로 계산 중'; $('#news').innerHTML = '<div class="empty">첫 자동 업데이트 후 표시됩니다.</div>'; });
+}
+</script>
+</body>
+</html>

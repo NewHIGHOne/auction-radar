@@ -1,0 +1,33 @@
+name: 구매대행 레이더 업데이트
+
+on:
+  schedule:
+    - cron: "17 23,9 * * *"   # 하루 2번 (한국 시간 8:17, 18:17)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: buy-radar
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 환율·정책 뉴스 수집
+        run: python scripts/fetch_buy.py
+      - name: 변경 사항 저장
+        run: |
+          git config user.name "auction-radar-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/data/buy.json
+          git diff --cached --quiet && exit 0
+          git commit -m "구매대행 데이터 $(TZ=Asia/Seoul date '+%F %H:%M')"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
