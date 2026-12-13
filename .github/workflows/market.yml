@@ -1,0 +1,35 @@
+name: 시장 레이더 업데이트
+
+on:
+  schedule:
+    - cron: "23 */2 * * *"   # 2시간마다 (코인 + 주식)
+  workflow_dispatch:         # 액션 탭에서 수동 실행 버튼
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-radar
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 코인·주식 데이터 수집
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: python scripts/fetch_market.py
+      - name: 변경 사항 저장
+        run: |
+          git config user.name "auction-radar-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/data/market.json
+          git diff --cached --quiet && exit 0
+          git commit -m "시장 데이터 $(TZ=Asia/Seoul date '+%F %H:%M')"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
