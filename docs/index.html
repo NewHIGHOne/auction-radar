@@ -23,6 +23,7 @@
   select, input { width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:15px; }
   .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
   .chip { padding:7px 12px; border-radius:20px; border:1px solid var(--line); background:var(--panel); color:var(--sub); font-size:13px; }
+  [data-modes] { } .hide-mode { display:none !important; }
   .chip.on { background:#25324a; color:#fff; border-color:var(--accent); }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:10px; }
   .card h3 { margin:0 0 6px; font-size:15px; }
@@ -166,8 +167,13 @@
 
 <!-- 3. 계산기 -->
 <section id="tab-calc">
+  <div class="chips" id="calcMode">
+    <button class="chip on" data-m="auction">🏛 경매</button>
+    <button class="chip" data-m="buy">🏠 일반 매매</button>
+    <button class="chip" data-m="room">🟠 원룸건물</button>
+  </div>
   <div class="card" id="calcTarget" style="display:none"></div>
-  <div class="card" id="regCard">
+  <div class="card" id="regCard" data-modes="auction room">
     <h3>등기부 자동 체크 (무료 · 휴대폰 안에서만 처리)</h3>
     <div class="muted">등기부 화면 캡처를 올리거나, 글자를 복사해 붙여넣으세요. 사진은 밖으로 보내지 않고 이 휴대폰에서 글자만 읽습니다.</div>
     <div class="btns">
@@ -182,12 +188,12 @@
   <div class="card">
     <h3>물건 정보</h3>
     <div class="grid">
-      <div><label>감정가 (만원)</label><input id="appraisal" type="number" inputmode="numeric" value="30000"></div>
-      <div><label>주변 시세 (만원)</label><input id="market" type="number" inputmode="numeric" placeholder="직접 입력"></div>
-      <div><label>유찰 횟수</label><input id="fails" type="number" inputmode="numeric" value="1" min="0"></div>
-      <div><label>법원 저감률</label>
+      <div data-modes="auction room"><label>감정가 (만원)</label><input id="appraisal" type="number" inputmode="numeric" value="30000"></div>
+      <div><label><span data-modes="auction room">주변 시세</span><span data-modes="buy">매매 시세 (사는 값)</span> (만원)</label><input id="market" type="number" inputmode="numeric" placeholder="직접 입력"></div>
+      <div data-modes="auction room"><label>유찰 횟수</label><input id="fails" type="number" inputmode="numeric" value="1" min="0"></div>
+      <div data-modes="auction room"><label>법원 저감률</label>
         <select id="cut"><option value="0.2">20% (대부분 법원)</option><option value="0.3">30% (일부 법원)</option></select></div>
-      <div><label>입찰가 (만원, 빈칸=최저가)</label><input id="bid" type="number" inputmode="numeric" placeholder="최저가"></div>
+      <div data-modes="auction room"><label>입찰가 (만원, 빈칸=최저가)</label><input id="bid" type="number" inputmode="numeric" placeholder="최저가"></div>
       <div><label>취득세율</label>
         <select id="tax"><option value="0.011">1.1% (6억↓ 1주택)</option><option value="0.022">2.2% (6~9억)</option><option value="0.033">3.3% (9억↑)</option><option value="0.046">4.6% (토지·상가)</option><option value="0.084">8.4% (조정 2주택)</option><option value="0.124">12.4% (3주택↑)</option></select></div>
     </div>
@@ -196,17 +202,18 @@
     <h3>비용 · 대출</h3>
     <div class="grid">
       <div><label>법무·등기비 (%)</label><input id="legal" type="number" step="0.1" value="0.5"></div>
-      <div><label>명도비 (만원)</label><input id="evict" type="number" value="300"></div>
+      <div data-modes="auction room"><label>명도비 (만원)</label><input id="evict" type="number" value="300"></div>
       <div><label>수리비 (만원)</label><input id="repair" type="number" value="500"></div>
       <div><label>매도 중개수수료 (%)</label><input id="brokerage" type="number" step="0.1" value="0.5"></div>
-      <div><label>LTV (감정가 대비 %)</label><input id="ltv" type="number" value="70"></div>
-      <div><label>낙찰가 대비 최대 (%)</label><input id="ltvBid" type="number" value="80"></div>
+      <div><label>LTV (<span data-modes="auction room">감정가</span><span data-modes="buy">시세</span> 대비 %)</label><input id="ltv" type="number" value="70"></div>
+      <div data-modes="auction room"><label>낙찰가 대비 최대 (%)</label><input id="ltvBid" type="number" value="80"></div>
       <div><label>방공제 (만원, MCI 가입 시 0)</label><input id="bang" type="number" value="2500"></div>
       <div><label>대출 금리 (연 %)</label><input id="rate" type="number" step="0.1" value="4.5"></div>
       <div><label>보유 기간 (개월)</label><input id="hold" type="number" value="12"></div>
+      <div><label>예상 집값 상승률 (연 %)</label><input id="growth" type="number" step="0.5" value="0"></div>
     </div>
   </div>
-  <div class="card">
+  <div class="card" data-modes="auction buy">
     <h3>임대 (전세 · 월세)</h3>
     <div class="grid">
       <div><label>전세 시세 (만원)</label><input id="jeonse" type="number" inputmode="numeric" placeholder="자동 또는 직접"></div>
@@ -215,7 +222,7 @@
     </div>
     <div class="result" id="rentResult" style="margin-top:8px"></div>
   </div>
-  <div class="card">
+  <div class="card" data-modes="room">
     <h3>원룸건물 (다가구) 월세 수익</h3>
     <div class="grid">
       <div><label>방 개수</label><input id="rooms" type="number" inputmode="numeric" placeholder="명세서 임차인 수"></div>
@@ -226,10 +233,10 @@
     <div class="result" id="roomResult" style="margin-top:8px"></div>
     <div class="note">방 개수는 매각물건명세서·현황조사의 임차인 수나 건축물대장 호수로 확인하세요. 다가구는 은행이 방 개수만큼 방공제(방 하나당 약 2,500만)를 빼서 대출이 크게 줄어듭니다 — 아래 대출은 이를 반영합니다(MCG 보증 가입 시 완화).</div>
   </div>
-  <div class="card"><h3>결과</h3><div class="result" id="calcResult"></div></div>
+  <div class="card" data-modes="auction room buy"><h3>결과</h3><div class="result" id="calcResult"></div></div>
   <div class="card"><h3>언제 팔면 얼마? (세후, 시세 그대로 가정)</h3><div id="holdTable"></div></div>
-  <div class="card"><h3>일반 매매 vs 경매 비교</h3><div id="compare"></div></div>
-  <div class="card">
+  <div class="card" data-modes="auction"><h3>일반 매매 vs 경매 비교</h3><div id="compare"></div></div>
+  <div class="card" data-modes="auction room">
     <h3>리스크 점검 (매각물건명세서·등기부 보고 체크)</h3>
     <div id="riskChecks"></div>
     <div style="margin-top:10px">리스크 점수 <b id="riskScore" class="big">0%</b> <span id="riskLabel" class="muted"></span></div>
@@ -262,6 +269,9 @@ const riskInfo = (s) => s < 20 ? ["낮음","good"] : s < 45 ? ["주의","warn"] 
 const RESID = ["아파트", "다세대", "연립", "단독", "오피스텔", "다가구"];
 const HIDE = ["단독"];  // 단독·다가구: 시세 자동 계산이 안 되고 임차인·명도 문제가 많아 기본 목록·지도에서 숨김 (종류에서 "단독"을 고르면 보임)
 const naverLand = (region, dong, name) => "https://m.search.naver.com/search.naver?query=" + encodeURIComponent(`${region || ""} ${dong || ""} ${name || ""} 매물`.replace(/\s+/g, " ").trim());
+// 화성 동탄구: 2026.7.1부터 조정대상지역·투기과열지구 (LTV 40%, 1주택 비과세에 2년 거주 필요)
+const DONGTAN = ["반송동", "석우동", "능동", "청계동", "영천동", "오산동", "신동", "목동", "산척동", "장지동", "송동", "방교동", "금곡동", "중동"];
+const isRegulated = (region, dong) => region === "화성시" && DONGTAN.includes(dong);
 const BANG = (region) => region === "화성시" ? 2800 : region === "춘천시" ? 2500 : 2500;  // 방공제(소액임차 최우선변제금)
 const cutOf = (a) => a.fails > 0 && a.appraisal ? (1 - Math.pow(a.minPrice / a.appraisal, 1 / a.fails) > 0.25 ? 0.3 : 0.2) : 0.2;
 // 실제 낙찰 사례(sold.json) — 지역+종류 5건 이상이면 그 중앙값, 아니면 종류 전체, 그것도 없으면 기본값
@@ -301,10 +311,11 @@ function loanOf(bid, appraisal, resid, bang, ltv = 0.7, ltvBid = 0.8) {
 function model(a, bid) {
   const resid = RESID.includes(a.type), tr = taxRateOf(a, bid);
   const costs = bid * tr + bid * 0.005 + 300 + 500;
-  const loan = loanOf(bid, a.appraisal || bid, resid, BANG(a.region));
+  const loan = loanOf(bid, a.appraisal || bid, resid, BANG(a.region), resid && isRegulated(a.region, a.dong) ? 0.4 : 0.7);
   const interest = loan * 0.045, cash = bid + costs - loan;
-  const ap = a.appraisal || bid, byAp = ap * (resid ? 0.7 : 0.6), byBid = bid * 0.8;
-  const basis = resid && Math.min(byAp, byBid) > 60000 ? "주택 6억 한도" : byAp <= byBid ? `감정가 ${resid ? 70 : 60}%` : "낙찰가 80%";
+  const reg = resid && isRegulated(a.region, a.dong);
+  const ap = a.appraisal || bid, byAp = ap * (reg ? 0.4 : resid ? 0.7 : 0.6), byBid = bid * 0.8;
+  const basis = resid && Math.min(byAp, byBid) > 60000 ? "주택 6억 한도" : byAp <= byBid ? `감정가 ${reg ? "40% (동탄구 규제지역)" : resid ? "70%" : "60%"}` : "낙찰가 80%";
   const r = { bid, loan, cash, resid, loanPct: bid ? loan / bid : 0,
     loanWhy: basis + (a.type === "다가구" ? " − 방공제 × 방 개수 (계산기에서 방 개수 입력)" : resid ? ` − 방공제 ${won(BANG(a.region))}` : "") };
   if (!a.market) return r;
@@ -319,9 +330,9 @@ function model(a, bid) {
 }
 // 보유 기간별 세후 차익: 1년(주택 77%·비주택 55%), 2년·3년(주택 1채면 비과세, 비주택 누진 약 25%)
 const CGT = (months, housing) => months < 12 ? (housing ? 0.77 : 0.55) : months < 24 ? (housing ? 0.77 : 0.55) : (housing ? 0 : 0.25);
-function holdTable(sellNet, outlay, loan, rate, housing) {
+function holdTable(sellNet, outlay, loan, rate, housing, growth = 0) {
   return [12, 24, 36].map(mo => {
-    const g = sellNet - outlay - loan * rate * mo / 12, tax = g > 0 ? g * CGT(mo, housing) : 0;
+    const g = sellNet * Math.pow(1 + growth, mo / 12) - outlay - loan * rate * mo / 12, tax = g > 0 ? g * CGT(mo, housing) : 0;
     return { mo, gross: g, net: g - tax };
   });
 }
@@ -447,7 +458,7 @@ function renderMap() {
     return `<div class="item"><span class="tag">${esc(c.type)}</span> <b>${esc(c.apt)}</b> <span class="muted">${esc(c.region)} ${esc(c.dong)} · ${c.built || "?"}년</span><br>
       ${b ? `${b.band} 중간값 <b>${won(b.median)}</b> · 평당 ${won(b.perPyeong)} · ${c.count}건` : ""}
       ${rentStats(c).length ? `<br><span class="muted">${rentStats(c).slice(0, 2).map(rentLine).join("<br>")}</span>` : ""}
-      <div class="btns"><button class="act" onclick="useMarket(${b ? b.median : 0}, '${esc(c.apt + " " + (b ? b.band : ""))}')">이 시세로 계산</button>
+      <div class="btns"><button class="act" onclick="useComplex(${c._i}, '${esc(b ? b.band : "")}')">이 시세로 계산</button>
         <a class="act sub" target="_blank" href="${naverLand(c.region, c.dong, c.apt)}">네이버 매물·호가</a></div></div>`;
   }).join("") : `<div class="muted">표시할 거래가 없습니다. 위에서 종류를 골라 보세요.</div>`;
 }
@@ -488,7 +499,7 @@ function complexPopup(c) {
     (rentStats(c).length ? "<br><span style='color:#888'>전월세 (매매가 대비)</span><br>" + rentStats(c).map(rentLine).join("<br>") : "");
   const recent = c.recent.slice(0, 4).map(t => `${t.date} ${t.area}㎡ ${t.floor}층 ${won(t.price)}`).join("<br>");
   return `<b>${esc(c.apt)}</b> <span style="color:#888">${esc(c.type)}</span><br><span style="color:#888">${esc(c.region)} ${esc(c.dong)} ${esc(c.jibun)} · ${c.built || "?"}년${c.approx ? " · 위치 근사" : ""}</span><br>${bands}<br><br><span style="color:#888">최근 거래</span><br>${recent}<br>
-    <button onclick="useMarket(${c.bands[0]?.median || 0}, '${esc(c.apt + " " + (c.bands[0]?.band || ""))}')">이 시세로 계산</button>`;
+    ${c.bands.map(b => `<button onclick="useComplex(${c._i}, '${esc(b.band)}')">${esc(b.band)} 계산</button>`).join(" ")}`;
 }
 
 function auctionPopup(a) {
@@ -514,7 +525,37 @@ window.openWithCase = (caseNo, url) => {
     document.body.appendChild(t); setTimeout(() => t.remove(), 2500); };
   try { navigator.clipboard.writeText(caseNo).then(() => { toast(); setTimeout(go, 600); }, go); } catch (e) { go(); }
 };
-let currentAuction = null, extraRisk = { w: 0, names: [] };
+let currentAuction = null, extraRisk = { w: 0, names: [] }, calcMode = "auction";
+function setMode(m) {
+  calcMode = m;
+  document.querySelectorAll("#calcMode .chip").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+  document.querySelectorAll("#tab-calc [data-modes]").forEach(el => el.classList.toggle("hide-mode", !el.dataset.modes.split(" ").includes(m)));
+  if (m === "buy") { $("evict").value = 0; $("repair").value = $("repair").value || 0; }
+  calc(); risk();
+}
+document.querySelectorAll("#calcMode .chip").forEach(b => b.onclick = () => setMode(b.dataset.m));
+// 지도·시세 단지에서 계산기로: 매매 시세 + 같은 평형 전월세 자동 + 최근 거래(층) 표시
+window.useComplex = (i, bandName) => {
+  const c = complexes[i]; if (!c) return;
+  const b = c.bands.find(x => x.band === bandName) || c.bands[0]; if (!b) return;
+  const r = rentStats(c).find(x => x.band === b.band);
+  if (!currentAuction) {
+    $("jeonse").value = r?.jeonse || ""; $("wolDep").value = r?.wolDep || ""; $("wolRent").value = r?.wolRent || "";
+  }
+  useMarket(b.median, `${c.apt} ${b.band}`);
+  if (!currentAuction) {
+    const recent = c.recent.filter(t => Math.abs(t.area - b.area) <= 5).slice(0, 5);
+    $("calcTarget").innerHTML = `<h3>${esc(c.apt)} <span class="muted">${esc(c.type)}</span></h3>
+      <div class="muted">${esc(c.region)} ${esc(c.dong)} ${esc(c.jibun)} · ${c.built || "?"}년 · ${esc(b.band)} 전용 약 ${b.area}㎡</div>
+      <div style="margin-top:6px">이 가격은 <b>집 한 채(한 세대)</b> 기준입니다. 건물 전체 가격이 아닙니다. 실거래 공개 자료에는 <b>층</b>까지만 나오고 <b>호수는 개인정보라 공개되지 않습니다</b>.</div>
+      <div style="margin-top:6px">매매 중간값 <b>${won(b.median)}</b> (${b.count}건)${r?.jeonse ? ` · 전세 ${won(r.jeonse)}` : ""}${r?.wolRent ? ` · 월세 ${won(r.wolDep)}/${r.wolRent}만` : ""}${!r ? " · 전월세 자료 없음" : ""}</div>
+      ${recent.length ? `<div class="muted" style="margin-top:6px">최근 거래: ${recent.map(t => `${t.date.slice(2)} ${t.floor}층 ${won(t.price)}`).join(" · ")}</div>` : ""}
+      ${isRegulated(c.region, c.dong) ? `<div class="warn" style="margin-top:6px">⚠ 동탄구 규제지역: 대출 LTV 40%, 1주택 비과세에 2년 거주 필요</div>` : ""}
+      <div class="btns"><a class="act sub" target="_blank" href="${naverLand(c.region, c.dong, c.apt)}">네이버 매물·호가</a><button class="act sub" onclick="resetCalc()">새로 계산</button></div>`;
+    $("ltv").value = isRegulated(c.region, c.dong) ? 40 : 70;
+    setMode("buy");
+  }
+};
 window.useMarket = (v, label) => {
   $("market").value = v;
   const src = `<div class="muted" style="margin-top:6px">시세 출처: <b>${esc(label || "")}</b> ${won(v)}</div>`;
@@ -631,7 +672,7 @@ window.toCalc = (key) => {
   $("calcTarget").innerHTML = calcTargetHtml(a);
   const extra = a.fails >= 5 ? `<br><span class="bad">⚠ 유찰 ${a.fails}회: 비고에 안 나온 인수 권리·하자가 있는지 매각물건명세서를 꼭 확인하세요.</span>` : "";
   $("calcTarget").innerHTML += extra;
-  calc(); risk(); showTab("calc");
+  setMode(a.type === "다가구" ? "room" : "auction"); showTab("calc");
 };
 window.toMap = (key) => {
   const a = findAuction(key); if (!a || !a.coord) return;
@@ -654,7 +695,7 @@ const RISKS = [  // [표시명, 가중치, 자동 체크용 단어]
 ];
 $("riskChecks").innerHTML = RISKS.map((r, i) =>
   `<label class="check"><input type="checkbox" data-i="${i}">${r[0]}<span class="w">+${r[1]}</span></label>`).join("");
-const FIELDS = ["appraisal","market","fails","cut","bid","tax","legal","evict","repair","brokerage","ltv","ltvBid","bang","rate","hold","jeonse","wolDep","wolRent","rooms","roomDep","roomRent","roomLoss"];
+const FIELDS = ["appraisal","market","fails","cut","bid","tax","legal","evict","repair","brokerage","ltv","ltvBid","bang","rate","hold","jeonse","wolDep","wolRent","rooms","roomDep","roomRent","roomLoss","growth"];
 const num = (id) => parseFloat($(id).value) || 0;
 
 function roomCalc() {
@@ -672,15 +713,18 @@ function roomCalc() {
 }
 function calc() {
   roomCalc();
-  const appraisal = num("appraisal"), market = num("market");
+  const buy = calcMode === "buy";
+  const appraisal = buy ? num("market") : num("appraisal"), market = num("market");
   if (!market) {
+    $("holdTable").innerHTML = `<div class="muted">시세를 넣으면 계산됩니다.</div>`; $("rentResult").innerHTML = "";
     $("compare").innerHTML = `<div class="muted">주변 시세를 넣으면 비교됩니다.</div>`;
     $("calcResult").innerHTML = `<div class="stat" style="grid-column:1/-1"><div class="muted">주변 시세를 입력하면 수익률이 계산됩니다.</div><div class="muted" style="margin-top:6px">지도·시세 탭에서 같은 단지를 찾아 '이 시세로 계산'을 누르거나, 네이버부동산 등에서 비슷한 물건 가격을 넣으세요.</div></div>`;
     return;
   }
   const minPrice = appraisal * Math.pow(1 - num("cut"), num("fails"));
-  const bid = $("bid").value ? num("bid") : minPrice;
+  const bid = buy ? market : $("bid").value ? num("bid") : minPrice;
   if (!bid) {  // 감정가·입찰가가 비어 있으면 엉터리 수익률 대신 안내
+    $("holdTable").innerHTML = `<div class="muted">감정가(또는 입찰가)를 넣으면 계산됩니다. 일반 매매로 볼 거면 위에서 <b>🏠 일반 매매</b>를 누르세요.</div>`; $("rentResult").innerHTML = "";
     $("compare").innerHTML = "";
     $("calcResult").innerHTML = `<div class="stat" style="grid-column:1/-1"><div class="muted">감정가(또는 입찰가)를 넣으면 계산됩니다.</div><div class="muted" style="margin-top:6px">경매 탭에서 물건의 [계산기로] 버튼을 누르면 감정가·유찰 횟수·최저가가 자동으로 들어옵니다.</div></div>`;
     return;
@@ -689,10 +733,11 @@ function calc() {
   const mismatch = bid > market * 1.5 || (appraisal && appraisal > market * 3);
   const housing = num("tax") < 0.04 || num("tax") > 0.05;  // 4.6%(토지·상가)만 비주택
   const tax = bid * num("tax"), legal = bid * num("legal") / 100;
-  const loan = loanOf(bid, appraisal || bid, housing, num("bang"), num("ltv") / 100, num("ltvBid") / 100);
+  const loan = loanOf(bid, appraisal || bid, housing, num("bang"), num("ltv") / 100, buy ? 1 : num("ltvBid") / 100);
+  const buyFee = buy ? market * num("brokerage") / 100 : 0, evict = buy ? 0 : num("evict");
   const interest = loan * num("rate") / 100 * num("hold") / 12;
   const sellFee = market * num("brokerage") / 100;
-  const totalCost = bid + tax + legal + num("evict") + num("repair") + interest;
+  const totalCost = bid + tax + legal + evict + num("repair") + buyFee + interest;
   const equity = totalCost - loan, profit = market - sellFee - totalCost;
   const roi = profit / totalCost, roe = equity > 0 ? profit / equity : NaN;
   const h = num("hold"), cgtRate = h < 12 ? (housing ? 0.77 : 0.55) : h < 24 ? (housing ? 0.66 : 0.44) : (housing ? 0 : 0.25);
@@ -708,11 +753,16 @@ function calc() {
     <div class="stat"><div class="muted">수익률 / 내 돈 대비</div><div class="v ${cls(roi)}">${pct(roi)}</div><div class="muted">자기자본 ${pct(roe)}</div></div>
     <div class="stat"><div class="muted">양도세 (추정)</div><div class="v">${won(cgt)}</div><div class="muted">${cgtNote} ${pct(cgtRate)}</div></div>
     <div class="stat"><div class="muted">세후 차익 / 내 돈 대비</div><div class="v ${cls(equity > 0 ? after / equity : -1)}">${won(after)}</div><div class="muted">${pct(equity > 0 ? after / equity : NaN)} · 보유 ${h}개월 기준</div></div>`;
-  const ht = holdTable(market - sellFee, bid + tax + legal + num("evict") + num("repair"), loan, num("rate") / 100, housing);
-  $("holdTable").innerHTML = `<table><tr><th>보유</th><th>이자 누적</th><th>세전</th><th>양도세</th><th>세후</th><th>내 돈 대비</th></tr>` +
-    ht.map(h => `<tr><td>${h.mo / 12}년</td><td>${won(loan * num("rate") / 100 * h.mo / 12)}</td><td>${won(h.gross)}</td><td>${pct(CGT(h.mo, housing))}</td><td><b class="${h.net > 0 ? "good" : "bad"}">${won(h.net)}</b></td><td>${pct(equity > 0 ? h.net / equity : NaN)}</td></tr>`).join("") +
-    `</table><div class="note">1년 안에 팔면 주택 77%·비주택 55%, 2년 미만도 주택 66% 이상이라 거의 남지 않습니다. 2년 이상 보유한 1주택(12억 이하)은 양도세가 없어 가장 유리합니다. 이미 집이 있으면(다주택) 2년 후에도 6~45% 누진세가 붙습니다. 집값 상승은 넣지 않았습니다.</div>`;
-  const rm = rentModel(bid + tax + legal + num("evict") + num("repair"), loan, num("jeonse"), num("wolDep"), num("wolRent"), num("rate") / 100);
+  const ht = holdTable(market - sellFee, bid + tax + legal + evict + num("repair") + buyFee, loan, num("rate") / 100, housing, num("growth") / 100);
+  $("holdTable").innerHTML = `<table><tr><th>보유</th><th>이자 누적</th>${num("growth") ? "<th>그때 시세</th>" : ""}<th>세전</th><th>양도세</th><th>세후</th><th>내 돈 대비</th></tr>` +
+    ht.map(h => `<tr><td>${h.mo / 12}년</td><td>${won(loan * num("rate") / 100 * h.mo / 12)}</td>${num("growth") ? `<td>${won(market * Math.pow(1 + num("growth") / 100, h.mo / 12))}</td>` : ""}<td>${won(h.gross)}</td><td>${pct(CGT(h.mo, housing))}</td><td><b class="${h.net > 0 ? "good" : "bad"}">${won(h.net)}</b></td><td>${pct(equity > 0 ? h.net / equity : NaN)}</td></tr>`).join("") +
+    `</table><div class="note"><b>최소 2년은 들고 있어야 합니다.</b> 1년 안에 팔면 주택 77%·비주택 55%, 2년 미만도 주택 66%를 세금으로 냅니다.<br>
+    · 1주택(12억 이하)은 <b>2년 보유</b>하면 양도세 0원 — 평택·오산·안성·춘천·화성(동탄구 제외)은 비규제지역이라 거주 안 해도 됩니다.<br>
+    · <b>화성 동탄구</b>는 2026.7.1부터 조정대상지역이라 비과세 받으려면 <b>2년 거주</b>까지 해야 하고, 다주택이면 중과(+20~30%p)됩니다.<br>
+    · 다주택자는 비규제지역이면 2년 뒤 일반세율(6~45%), 3년부터 장기보유공제가 조금씩 붙습니다.<br>
+    · 수도권에서 주택담보대출을 받으면 6개월 안에 전입해야 합니다.<br>
+    집값 상승률은 위 '예상 집값 상승률' 칸에 넣으면 반영됩니다(기본 0%). 세금은 대략치이니 실제 매도 전 세무사 확인을 권합니다.</div>`;
+  const rm = rentModel(bid + tax + legal + evict + num("repair") + buyFee, loan, num("jeonse"), num("wolDep"), num("wolRent"), num("rate") / 100);
   $("rentResult").innerHTML = (num("jeonse") ? `<div class="stat"><div class="muted">전세 끼고 사면 내 돈</div><div class="v">${won(rm.gap)}</div><div class="muted">대출 없이 전세금으로 잔금 (갭)</div></div>` : "") +
     (num("wolRent") ? `<div class="stat"><div class="muted">월세 놓으면 연 수익률</div><div class="v ${rm.wolYield >= 0.08 ? "good" : rm.wolYield > 0 ? "warn" : "bad"}">${pct(rm.wolYield)}</div><div class="muted">연 ${won(rm.wolNet)} (월세×12 − 이자) / 내 돈 ${won(rm.wolCash)}</div></div>` : "") ||
     `<div class="muted" style="grid-column:1/-1">전세·월세 시세를 넣으면 계산됩니다.</div>`;
@@ -889,7 +939,7 @@ Promise.all(["trades", "auction", "onbid", "sold"].map(n =>
 .then(([t, a, o, sd]) => {
   complexes = t?.complexes || []; dongs = t?.dongs || []; auctions = a?.items || []; onbids = o?.items || [];
   SOLD = sd?.items || []; buildSoldStats(); renderSold(sd);
-  complexes.forEach(c => { c.type = c.type || "아파트"; });
+  complexes.forEach((c, i) => { c.type = c.type || "아파트"; c._i = i; });
   // 법원 용도가 "연립주택,다세대,빌라"처럼 여러 개면 '기타'로 들어오던 것 보정
   auctions.forEach(a => { if (/다가구/.test(a.usage || "")) a.type = "다가구"; });
   auctions.forEach(a => { if (a.type === "기타" && /다세대|연립|빌라/.test(a.usage || "") && !/근린|상가|공장|토지/.test(a.usage || "")) a.type = "다세대"; });
