@@ -25,3 +25,12 @@
 - 업데이트: `.github/workflows/market.yml` 이 2시간마다 `scripts/fetch_market.py` 실행 → `docs/data/market.json`
 - 종목·코인 바꾸기: `market_config.json`
 - 비트겟이 막히면 바이낸스 공개 시세로, 네이버 차트가 막히면 야후 파이낸스로 자동 대체합니다.
+
+## 카드 레이더 (포켓몬·원피스 박스 리셀 참고용)
+
+`docs/cards/` — 박스별 발매 일정·정가, 네이버 쇼핑 판매가(중간값)로 계산한 프리미엄·예상 순이익·1주일 변화, 리셀 점수, 일본 직구 관부가세 계산기, 발매 뉴스.
+
+- 업데이트: `.github/workflows/cards.yml` 이 하루 4번 `scripts/fetch_cards.py` 실행 → `docs/data/cards.json`
+- 시세·뉴스 인증키: Settings → Secrets → Actions 에 `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` (네이버 개발자센터 '검색' API, 무료). 없으면 발매 일정·정가만 표시
+- 박스 추가·삭제: `cards_config.json` 의 `products`
+- 비공식 API나 로그인 자동화는 쓰지 않습니다 (공식 API만 사용)
