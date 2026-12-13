@@ -513,6 +513,7 @@ def build_auction_item(r: dict, region: str) -> dict:
         risks.append(("유찰 3회 이상", 5))
     return {
         "case": r.get("srnSaNo", ""), "court": r.get("jiwonNm", ""), "itemNo": str(r.get("maemulSer", "") or ""),
+        "boCd": r.get("boCd", ""), "saNo": r.get("saNo", ""),
         "type": classify(r.get("sclsUtilCd", ""), r.get("dspslUsgNm", "")), "usage": r.get("dspslUsgNm", ""),
         "region": region, "dong": r.get("hjguDong", ""), "building": r.get("buldNm", ""),
         "address": r.get("printSt") or r.get("convAddr", ""), "area": area,
@@ -612,6 +613,116 @@ def fetch_court(complexes: list[dict], geo_names: dict) -> list[dict] | None:
     return uniq
 
 
+# ================================================================ 2-1. 낙찰 사례 (지난 목록에서 사라진 물건의 매각가 확인)
+SOLD_KEEP_DAYS = 400
+SOLD_MAX_CALLS = CONFIG.get("soldMaxCallsPerRun", 40)
+
+
+def _sa_no(case: str) -> str:
+    """'2021타경48831' → '20210130048831' (법원 내부 사건번호)."""
+    m = re.match(r"(\d{4})타경(\d+)$", case or "")
+    return f"{m.group(1)}0130{int(m.group(2)):06d}" if m else ""
+
+
+def _case_detail(sess: "CourtSession", court_cd: str, sa_no: str) -> dict:
+    sess.calls += 1
+    time.sleep(random.uniform(3, 6))
+    body = json.dumps({"dma_srchCsDtlInf": {"cortOfcCd": court_cd, "csNo": sa_no}}).encode()
+    req = urllib.request.Request(f"{COURT_BASE}/pgj/pgj15A/selectAuctnCsSrchRslt.on", data=body, headers={
+        "User-Agent": BROWSER_UA, "Accept-Language": "ko-KR,ko;q=0.9",
+        "Content-Type": "application/json;charset=UTF-8", "Accept": "application/json, text/plain, */*",
+        "Referer": f"{COURT_BASE}/pgj/index.on", "Origin": COURT_BASE, "X-Requested-With": "XMLHttpRequest",
+    })
+    with sess.opener.open(req, timeout=30) as r:
+        data = json.loads(r.read().decode("utf-8")).get("data") or {}
+    if data.get("ipcheck") is False:
+        raise RuntimeError("법원경매 접속 차단(ipcheck)")
+    return data
+
+
+def _court_codes(sess: "CourtSession") -> dict:
+    sess.calls += 1
+    time.sleep(random.uniform(3, 5))
+    req = urllib.request.Request(f"{COURT_BASE}/pgj/pgjComm/selectCortOfcCdLst.on", data=b"{}", headers={
+        "User-Agent": BROWSER_UA, "Content-Type": "application/json;charset=UTF-8",
+        "Accept": "application/json, text/plain, */*", "Referer": f"{COURT_BASE}/pgj/index.on",
+        "Origin": COURT_BASE, "X-Requested-With": "XMLHttpRequest"})
+    with sess.opener.open(req, timeout=30) as r:
+        rows = (json.loads(r.read().decode("utf-8")).get("data") or {}).get("result") or []
+    out = {}
+    for x in rows:
+        for nm in (x.get("cortSptNm"), x.get("cortOfcNm")):
+            if nm:
+                out[nm] = x["cortOfcCd"]
+                out[nm.split()[-1]] = x["cortOfcCd"]
+    return out
+
+
+def collect_sold(old_items: list[dict], new_items: list[dict]) -> None:
+    """매각기일이 지났는데 새 목록에서 빠진 물건 = 낙찰(또는 취하) 후보 → 사건 조회로 매각가 확인."""
+    path = DATA_DIR / "sold.json"
+    db = load_json(path, {"items": [], "pending": [], "checked": []})
+    today_s = today().strftime("%Y%m%d")
+    key = lambda it: f"{it.get('court')}|{it.get('case')}|{it.get('itemNo')}"
+    new_keys = {key(it) for it in new_items}
+    done = {key(x) for x in db["items"]} | set(db.get("checked", []))
+    pend = {key(x): x for x in db.get("pending", [])}
+    for it in old_items:
+        k = key(it)
+        if it.get("saleDate", "99999999") < today_s and k not in new_keys and k not in done:
+            pend.setdefault(k, {f: it.get(f) for f in ("court", "case", "itemNo", "boCd", "saNo", "type", "usage", "region",
+                                                         "dong", "building", "area", "appraisal", "minPrice", "fails",
+                                                         "saleDate", "market")})
+    # 오래된 후보(40일 넘게 확인 못 함)는 버림
+    limit = (today() - timedelta(days=40)).strftime("%Y%m%d")
+    pend = {k: v for k, v in pend.items() if (v.get("saleDate") or "0") >= limit}
+    # 주거용 먼저
+    order = sorted(pend.values(), key=lambda v: (v.get("type") not in ("아파트", "다세대", "연립", "오피스텔", "단독"), v.get("saleDate", "")))
+    print(f"낙찰 확인 후보 {len(order)}건")
+    sess, codes = None, {}
+    for v in order:
+        if sess is None:
+            sess = CourtSession(); sess.warm()
+            try:
+                codes = _court_codes(sess)
+            except Exception as exc:
+                print(f"  법원 코드 실패: {exc}")
+        if sess.calls >= SOLD_MAX_CALLS:
+            break
+        court_cd = v.get("boCd") or codes.get(v.get("court", ""), "")
+        sa_no = v.get("saNo") or _sa_no(v.get("case", ""))
+        if not court_cd or not sa_no:
+            db.setdefault("checked", []).append(key(v)); pend.pop(key(v), None)
+            continue
+        try:
+            d = _case_detail(sess, court_cd, sa_no)
+        except Exception as exc:
+            print(f"  {v['case']} 조회 실패: {exc}")
+            if "차단" in str(exc):
+                break
+            continue
+        gds = [g for g in d.get("dlt_dspslGdsDspslObjctLst") or [] if str(g.get("dspslGdsSeq")) == str(v.get("itemNo") or "1")]
+        g = gds[0] if gds else {}
+        amt = to_int(g.get("dspslAmt"))
+        pend.pop(key(v), None)
+        if amt > 0:
+            price = round(amt / 10000)
+            ap = v.get("appraisal") or round(to_int(g.get("aeeEvlAmt")) / 10000)
+            rec = dict(v, price=price, rate=round(price / ap, 3) if ap else None, soldDate=str(v.get("saleDate") or g.get("dspslDxdyYmd") or ""))
+            rec.pop("boCd", None); rec.pop("saNo", None)
+            db["items"].append(rec)
+            print(f"  낙찰 {v['case']} {v.get('type')} 감정 {ap} → {price}만 ({rec['rate']})")
+        else:
+            db.setdefault("checked", []).append(key(v))  # 취하·변경·미납 등
+    cut = (today() - timedelta(days=SOLD_KEEP_DAYS)).strftime("%Y%m%d")
+    db["items"] = [x for x in db["items"] if (x.get("soldDate") or x.get("saleDate") or "0") >= cut]
+    db["checked"] = db.get("checked", [])[-3000:]
+    db["pending"] = list(pend.values())
+    db["updated"] = today().isoformat()
+    save_json("sold.json", db)
+    print(f"낙찰 사례 누적 {len(db['items'])}건 (확인 대기 {len(db['pending'])}건, 요청 {sess.calls if sess else 0}회)")
+
+
 # ================================================================ 3. 온비드
 def fetch_onbid(cltr_type: str, region_filter: bool) -> list[dict]:
     now = today()
@@ -657,9 +768,11 @@ def main() -> int:
 
     if os.environ.get("COURT_ONLY") == "true":  # 법원경매만 빠르게 점검
         saved = load_json(DATA_DIR / "trades.json", {})
+        prev = load_json(DATA_DIR / "auction.json", {}).get("items", [])
         auction = fetch_court(saved.get("complexes", []), geo_names)
         if auction:
             save_json("auction.json", {"updated": today().isoformat(), "items": auction})
+            _safe_sold(prev, auction)
         return 0
 
     complexes, dongs, status = [], [], {}
@@ -704,9 +817,11 @@ def main() -> int:
         "status": status, "complexes": complexes, "dongs": dongs,
     })
 
+    prev = load_json(DATA_DIR / "auction.json", {}).get("items", [])
     auction = fetch_court(complexes, geo_names)
     if auction:
         save_json("auction.json", {"updated": today().isoformat(), "items": auction})
+        _safe_sold(prev, auction)
     elif not (DATA_DIR / "auction.json").exists():
         save_json("auction.json", {"updated": today().isoformat(), "items": [], "error": True})
     else:
