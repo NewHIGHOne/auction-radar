@@ -376,7 +376,12 @@ const priceOk = (a) => {
   const [k, lo, hi] = v.split(":"), x = k === "c" ? a._m.cash : a._m.bid;
   return x >= +lo && x < +hi;
 };
-const roomLine = (a) => a.type !== "다가구" ? "" :
+const dagaguLine = (a) => {
+  const d = a.dagaguRef; if (!d) return "";
+  return `<span class="muted">건물 전체</span> ${a.market ? `시세(추정) <b>${won(a.market)}</b> · 감정가 대비 ${pct(a.appraisal / a.market)} <span class="muted">(${esc(a.marketFrom)})</span><br>` : ""}` +
+    `<span class="muted">${esc(d.where)} 다가구 매매 ${d.n}건: 중간값 ${won(d.price)} · 연면적 약 ${Math.round(d.area)}㎡ · 대지 약 ${Math.round(d.land)}㎡ · ${d.built || "?"}년식${a.bldgArea || a.landArea ? ` / 이 물건 대지 ${a.landArea || "?"}㎡·건물 ${a.bldgArea || "?"}㎡` : ""}</span><br>`;
+};
+const roomLine = (a) => a.type !== "다가구" ? "" : dagaguLine(a) +
   `<span class="muted">원룸</span> ${a.roomRent ? `주변 원룸 월세 <b>${won(a.roomDep)}/${a.roomRent}만</b> <span class="muted">(${esc(a.roomFrom)})</span>` : "주변 원룸 월세 자료 없음"} → <b>계산기로</b> 눌러 방 개수를 넣으면 수익률이 나옵니다<br>`;
 const realLine = (a) => {
   const m = a._m; if (!m) return roomLine(a);
