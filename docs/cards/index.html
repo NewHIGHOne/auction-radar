@@ -47,6 +47,7 @@
   th { color:var(--sub); font-weight:500; }
   td a { color:var(--text); }
   .lnk { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .lnk.buy a { background:#15331f; color:#5fdc8f; }
   .lnk a { flex:1 1 22%; text-align:center; text-decoration:none; padding:9px 4px; border-radius:10px; background:#262a33; color:var(--text); font-size:12px; font-weight:600; white-space:nowrap; }
   .note { font-size:12px; color:var(--sub); margin-top:14px; line-height:1.65; }
   .banner { background:#2a2410; border:1px solid #5a4a1a; color:#f5c451; border-radius:12px; padding:12px; font-size:13px; line-height:1.6; margin-bottom:10px; }
@@ -128,10 +129,24 @@
 
   <section id="v-guide" hidden>
     <div class="guide">
+      <h3>매일 쓰는 순서 (1~2분)</h3>
+      1) <b>리셀 후보</b> 탭 맨 위 2~3개만 봅니다 (리셀 점수 높은 순).<br>
+      2) 오른쪽 큰 숫자 = 이베이 시세(원화)와 정가 대비 %, <b>이베이로 팔면</b> = 해외에 팔 때 남는 돈, <b>1주일 변화</b> = 오르는지 내리는지(기록이 1주일 쌓인 뒤부터 표시).<br>
+      3) 초록 태그(마진 큼·오르는 중)는 좋은 신호, 빨강(내리는 중·급락 중·정가 이하)은 위험 신호, 노랑(시세 불확실)은 숫자를 믿기 이르다는 뜻입니다.
+      <h3>사기 전에 꼭 확인</h3>
+      · <b>판매글 수</b>가 3개 이하면 몇 명이 비싸게 올려둔 가격일 수 있습니다.<br>
+      · <b>이베이 팔린 가격</b> 버튼으로 실제로 팔린 가격을, <b>크림·번개장터</b> 버튼으로 국내 가격을 확인합니다.<br>
+      · 국내에서 팔 거면 <b>계산기</b>에 구매가·수량·크림 가격을 넣어 남는 돈과 손해 안 보는 판매가를 봅니다.<br>
+      · 가장 믿을 만한 후보: 판매글 5개 이상 + 이베이 팔린 가격도 높음 + 1주일 변화 +.
+      <h3>어디서 사나요 (정가)</h3>
+      · <b>포켓몬 한글판</b>: 포켓몬스토어 온라인(인기 박스는 구매권 추첨), 11번가·SSG 같은 쇼핑몰, 동네 포켓몬 카드샵.<br>
+      · <b>원피스 한글판</b>: 반다이남코코리아몰, 건담베이스(용산 등 오프라인 선착순), 공인 카드샵, SSG·이마트몰.<br>
+      · <b>일본판</b>: 포켓몬센터 온라인(추첨, 일본 주소·배송대행 필요), 아마존 재팬. 들여올 때 관부가세는 계산기로 확인하세요.<br>
+      · 발매 당일 오전에 매진되는 경우가 많으니 <b>발매 일정</b> 탭의 노란 줄(곧 나올 박스)을 미리 보고 추첨·예약을 준비하세요. 각 박스 카드 아래 초록 버튼이 정가 구매처입니다.
       <h3>리셀 점수</h3>
       예상 마진이 50% 이상 +3, 25% 이상 +2, 10% 이상 +1, 손해면 −2.<br>
       1주일 사이 5% 이상 오르면 +1, 5% 이상 내리면 −1, 15% 이상 내리면 −2.<br>
-      판매글이 4개 이하(매물 적음) +1. 발매 30일 안쪽은 가격이 출렁여서 −1.
+      이베이 판매글이 3개 이하면 시세가 부풀려졌을 수 있어 −1. 발매 30일 안쪽은 가격이 출렁여서 −1.
       <h3>이베이로 팔면 (예상 순이익)</h3>
       이베이 시세 − 이베이 수수료(13%) − 국제배송비(박스당 25,000원) − 원가. 국내(크림·번개장터)에서 팔 때는 계산기 탭에 국내 시세를 넣어 계산하세요. 일본판 원가는 엔화 정가 × 환율 + 국제배송비에 관세·부가세를 더한 값입니다.
       <h3>시세는 어디서 오나요</h3>
@@ -154,7 +169,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const won = v => v == null ? '-' : Math.round(v).toLocaleString('ko-KR') + '원';
 const pct = (v, d=1) => v == null ? '-' : (v > 0 ? '+' : '') + Number(v).toFixed(d) + '%';
 const cls = v => v == null ? '' : v > 0 ? 'upc' : v < 0 ? 'dnc' : '';
-const TAGC = {'마진 큼':'g','오르는 중':'g','매물 적음':'b','정가 이하':'r','급락 중':'r','내리는 중':'r'};
+const TAGC = {'마진 큼':'g','오르는 중':'g','시세 불확실(판매글 적음)':'y','정가 이하':'r','급락 중':'r','내리는 중':'r'};
 let D = null, game = '전체';
 
 function spark(h) {
@@ -172,7 +187,20 @@ function links(p) {
   if (p.game === '포켓몬') a += `<a target="_blank" href="https://www.pokepolio.com/boxes">포케폴리오</a>`;
   if (p.ed === '일본판') a += `<a target="_blank" href="https://jp.mercari.com/search?keyword=${encodeURIComponent(p.name.replace(/\s*\(.*\)/, ''))}">메루카리(일본)</a>`;
   if (p.src) a += `<a target="_blank" href="${esc(p.src)}">공식 정보</a>`;
-  return `<div class="lnk">${a}</div>`;
+  return `<div class="lnk">${a}</div>` + buy(p);
+}
+function buy(p) {
+  const kq = encodeURIComponent(p.kq || p.name);
+  let b;
+  if (p.ed === '일본판') b = `<a target="_blank" href="https://www.pokemoncenter-online.com/">포켓몬센터 온라인(추첨)</a>
+    <a target="_blank" href="https://www.amazon.co.jp/s?k=${encodeURIComponent(p.name.replace(/\s*\(.*\)/, ''))}">아마존 재팬</a>`;
+  else if (p.game === '포켓몬') b = `<a target="_blank" href="https://www.pokemonstore.co.kr/">포켓몬스토어(공식)</a>
+    <a target="_blank" href="https://search.11st.co.kr/Search.tmall?kwd=${kq}">11번가</a>
+    <a target="_blank" href="https://www.ssg.com/search.ssg?query=${kq}">SSG·이마트</a>`;
+  else b = `<a target="_blank" href="https://www.bnkrmall.co.kr/">반다이남코몰(공식)</a>
+    <a target="_blank" href="https://www.ssg.com/search.ssg?query=${kq}">SSG·이마트</a>
+    <a target="_blank" href="https://onepiece-cardgame.kr/">공인점·발매 정보</a>`;
+  return `<div class="muted" style="margin-top:8px">정가로 사는 곳</div><div class="lnk buy">${b}</div>`;
 }
 function costLine(p) {
   return p.currency === 'JPY' ? `정가 ${p.price.toLocaleString()}엔 → 들여온 원가 ${won(p.cost)}` : `정가 ${won(p.price)}`;

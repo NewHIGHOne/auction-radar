@@ -19,7 +19,17 @@
   "proxy",
   "custom",
   "code card",
-  "digital"
+  "digital",
+  "[set]",
+  "set of",
+  "special collection",
+  "collection box",
+  "premium collection",
+  "elite trainer",
+  "etb",
+  "starter deck",
+  "deck",
+  "tin"
  ],
  "news": [
   "포켓몬카드 발매",
@@ -46,10 +56,10 @@
    "currency": "KRW",
    "src": "https://pokemoncard.co.kr/card/1004",
    "kq": "MEGA 확장팩 파동시커",
-   "ebay": "pokemon korean hadou seeker booster box",
+   "ebay": "pokemon korean aura seeker booster box",
    "ebayMust": [
-    "hadou",
-    "seeker"
+    "aura seeker",
+    "hadou"
    ],
    "ebayLang": "korean",
    "ebayEx": [
@@ -169,10 +179,10 @@
    "price": 6000,
    "currency": "JPY",
    "kq": "拡張パック ハドウシーカー",
-   "ebay": "pokemon japanese hadou seeker booster box",
+   "ebay": "pokemon japanese aura seeker booster box",
    "ebayMust": [
-    "hadou",
-    "seeker"
+    "aura seeker",
+    "hadou"
    ],
    "ebayLang": "japanese",
    "ebayEx": [

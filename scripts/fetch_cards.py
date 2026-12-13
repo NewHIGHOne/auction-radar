@@ -85,7 +85,7 @@ def ebay_token():
 
 
 BOXWORDS = ["booster box", "display", "box", "30 packs", "20 packs", "24 packs"]
-MULTI = re.compile(r"(?<![\d.])([2-9]|[1-9]\d)\s*(x\s*)?(booster\s*)?(boxes|box lot|bx)\b|\bcase\b|\bx\s*[2-9]\b|\b[2-9]\s*x\b|\blot\b|\bbundle\b")
+MULTI = re.compile(r"(?<![\d.])([2-9]|[1-9]\d)\s*(x\s*)?(booster\s*)?(boxes|box lot|bx)\b|\bcase\b|\bx\s*[2-9]\b|\b[2-9]\s*x\b|\blot\b|\bbundle\b|\s&\s*op-?\d")
 
 
 def market(p, cost, usd):
@@ -203,9 +203,10 @@ def analyze(p, fx, usd, fees, prev_hist):
             elif c7 <= -5:
                 score -= 1
                 tags.append("내리는 중")
-        if m["n"] <= 4:
-            score += 1
-            tags.append("매물 적음")
+        if m["n"] <= 3:
+            # 이베이 판매글이 몇 개 없으면 비싸게 올려둔 글 몇 개가 시세처럼 보일 수 있음
+            score -= 1
+            tags.append("시세 불확실(판매글 적음)")
         if dday >= -30:
             score -= 1
         o["score"] = score
