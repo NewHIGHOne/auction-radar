@@ -1,0 +1,19 @@
+name: 법원경매 매각결과 점검 (1회용)
+on:
+  push:
+    branches: ["probe/court-results"]
+    paths: ["probe/probe_court.py"]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pyproj && python probe/probe_court.py
+      - run: |
+          git config user.name "auction-radar-bot"; git config user.email "actions@users.noreply.github.com"
+          git add probe/result.json && git commit -m "점검 결과" && git push
