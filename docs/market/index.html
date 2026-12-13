@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>시장 레이더</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e8eaef; --sub:#9aa3b2;
+          --accent:#3d8bfd; --good:#2fb36d; --warn:#f0a500; --bad:#e5484d; --up:#ff5a5f; --down:#3d8bfd; }
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:12px 16px 0; display:flex; align-items:flex-start; gap:10px; }
+  header div { flex:1; }
+  h1 { font-size:18px; margin:0 0 2px; }
+  .updated { color:var(--sub); font-size:12px; }
+  header a { color:var(--sub); font-size:12px; text-decoration:none; border:1px solid var(--line); padding:6px 10px; border-radius:8px; white-space:nowrap; }
+  nav { display:flex; gap:6px; padding:10px 16px; position:sticky; top:0; background:var(--bg); z-index:10; border-bottom:1px solid var(--line); }
+  nav button { flex:1; padding:10px 0; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--sub); font-size:13px; font-weight:600; }
+  nav button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  main { padding:12px 16px 40px; max-width:900px; margin:0 auto; }
+  .row { display:flex; gap:8px; margin-bottom:10px; }
+  select, input { width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:16px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .chip { padding:7px 12px; border-radius:20px; border:1px solid var(--line); background:var(--panel); color:var(--sub); font-size:13px; }
+  .chip.on { background:#25324a; color:#fff; border-color:var(--accent); }
+  .muted { color:var(--sub); font-size:12px; }
+  .item { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:8px; }
+  .top { display:flex; align-items:center; gap:10px; }
+  .nm { flex:1; }
+  .nm b { font-size:15px; }
+  .px { text-align:right; }
+  .px b { font-size:15px; display:block; }
+  .spark { width:90px; height:34px; flex:none; }
+  .upc { color:var(--up); } .dnc { color:var(--down); }
+  .tag { display:inline-block; font-size:11px; padding:2px 7px; border-radius:6px; background:#262a33; color:var(--sub); margin:6px 3px 0 0; }
+  .tag.g { background:#15331f; color:#5fdc8f; font-weight:700; }
+  .tag.b { background:#1b2b48; color:#7fb2ff; font-weight:700; }
+  .tag.p { background:#2e1f45; color:#c4a5ff; font-weight:700; }
+  .tag.r { background:#3a1d20; color:#ff8a8d; font-weight:700; }
+  .tag.y { background:#3a2e10; color:#f5c451; font-weight:700; }
+  .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-top:8px; }
+  .st { background:#11141a; border:1px solid var(--line); border-radius:8px; padding:6px; }
+  .st i { display:block; font-style:normal; color:var(--sub); font-size:11px; }
+  .st span { font-size:13px; font-weight:600; }
+  details { margin-top:8px; }
+  summary { color:var(--accent); font-size:13px; cursor:pointer; padding:4px 0; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:6px; }
+  td, th { padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; }
+  th { color:var(--sub); font-weight:500; }
+  tr.now td { color:#fff; font-weight:700; background:#1f2735; }
+  .lnk { display:flex; gap:6px; margin-top:8px; }
+  .lnk a { flex:1; text-align:center; text-decoration:none; padding:9px; border-radius:10px; background:#262a33; color:var(--text); font-size:13px; font-weight:600; }
+  .note { font-size:12px; color:var(--sub); margin-top:14px; line-height:1.65; }
+  .guide { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; line-height:1.7; font-size:14px; }
+  .guide h3 { margin:14px 0 4px; font-size:15px; } .guide h3:first-child { margin-top:0; }
+  .empty { padding:30px 10px; text-align:center; color:var(--sub); }
+  @media (max-width:420px) { .stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .spark { width:70px; } }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>시장 레이더 · 코인 · 주식</h1>
+    <div class="updated" id="updated">데이터 불러오는 중…</div>
+  </div>
+  <a href="../">경매 레이더 →</a>
+</header>
+<nav>
+  <button data-tab="coins" class="on">코인</button>
+  <button data-tab="stocks">주식</button>
+  <button data-tab="guide">보는 법</button>
+</nav>
+<main>
+  <div id="listView">
+    <div class="row" id="tfRow">
+      <select id="tf"><option value="1d">일봉 (하루 단위)</option><option value="4h">4시간봉</option></select>
+      <select id="sort">
+        <option value="score">관심도 높은 순</option>
+        <option value="vol">거래량 급증 순</option>
+        <option value="chg1">오늘 많이 오른 순</option>
+        <option value="chg1a">오늘 많이 내린 순</option>
+        <option value="rsi">RSI 낮은 순 (많이 빠진 순)</option>
+        <option value="qv">거래대금 순</option>
+      </select>
+    </div>
+    <div class="row"><input id="q" placeholder="종목·코인 검색"></div>
+    <div class="chips" id="chips"></div>
+    <div class="muted" id="count"></div>
+    <div id="list"></div>
+    <div class="note">※ 정보 참고용입니다. 매수·매도 권유가 아니며, 신호는 과거 가격으로 계산한 기계적 표시라 틀릴 수 있습니다. 주문은 직접 판단해서 하세요.</div>
+  </div>
+  <div id="guideView" class="guide" hidden>
+    <h3>관심도 점수</h3>
+    아래 신호를 더하고 뺀 점수입니다. 높을수록 지금 볼 만한 자리라는 뜻이지, 오른다는 뜻은 아닙니다.
+    <h3>신호 설명</h3>
+    <b>전략 조합</b> — 골든존 + 거래량 급증 + 지지선 위, 세 가지가 동시에 맞을 때 (+2)<br>
+    <b>골든존</b> — 최근 90봉 상승(저점→고점) 후 되돌림이 피보나치 0.5~0.618 구간 (+2)<br>
+    <b>거래량 급증</b> — 최근 봉 거래량이 직전 20봉 평균의 2배 이상 (+2)<br>
+    <b>프랙탈 돌파</b> — 마지막 프랙탈 고점(저항)을 이번 봉에 처음 넘음 (+2) · <b>저항 위</b> 이미 넘어 있음 (+1)<br>
+    <b>과매도</b> — RSI(상대강도지수) 30 이하 (+1) · <b>과열</b> RSI 75 이상 (−1)<br>
+    <b>지지 이탈</b> — 마지막 프랙탈 저점(지지) 아래로 내려감 (−2)<br>
+    추세가 <b>상승</b>(가격 > 20일 평균 > 60일 평균)이면 +1
+    <h3>프랙탈(Fractal, 꺾이는 점)</h3>
+    5개 봉 중 가운데 봉이 양옆보다 높으면 고점(저항), 낮으면 저점(지지)으로 봅니다. 확정에 2봉이 더 필요해서 조금 늦게 나타납니다.
+    <h3>피보나치(Fibonacci) 위치</h3>
+    최근 90봉의 최고가·최저가 사이에서 지금 가격이 어디쯤인지 보여줍니다. 각 항목의 '자세히'를 누르면 0.236~0.786 가격표가 나오고, 지금 가격이 들어간 칸이 강조됩니다.
+    <h3>펀딩비(Funding rate, 선물 수수료)</h3>
+    비트겟 선물 기준입니다. +가 크면 롱(매수) 쪽이 몰려 과열, −가 크면 숏(매도) 쪽이 몰린 상태입니다.
+    <h3>업데이트</h3>
+    코인은 2시간마다, 주식은 평일 장 마감 뒤에 깃허브(GitHub)가 자동으로 새로 받습니다. 종목을 바꾸려면 저장소의 market_config.json 목록을 고치면 됩니다.
+  </div>
+</main>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D = null, tab = 'coins', sig = '';
+const SIGS = ['전략 조합','골든존','거래량 급증','프랙탈 돌파','과매도','지지 이탈'];
+const TAGC = {'전략 조합':'p','골든존':'y','거래량 급증':'b','프랙탈 돌파':'g','저항 위':'g','과매도':'b','지지 이탈':'r','과열':'r'};
+
+function fmtP(v, krw) {
+  if (v == null) return '-';
+  if (krw) return Math.round(v).toLocaleString('ko-KR') + '원';
+  const d = v >= 1000 ? 1 : v >= 100 ? 2 : v >= 1 ? 3 : v >= 0.01 ? 5 : 8;
+  return '$' + v.toLocaleString('en-US', {maximumFractionDigits:d, minimumFractionDigits:Math.min(d,2)});
+}
+const pct = (v, d=1) => v == null ? '-' : (v > 0 ? '+' : '') + v.toFixed(d) + '%';
+const cls = v => v == null ? '' : v > 0 ? 'upc' : v < 0 ? 'dnc' : '';
+function money(v) {
+  if (v == null) return '-';
+  if (v >= 1e9) return '$' + (v/1e9).toFixed(1) + 'B';
+  if (v >= 1e6) return '$' + (v/1e6).toFixed(0) + 'M';
+  return '$' + Math.round(v).toLocaleString();
+}
+
+function spark(xs, a) {
+  if (!xs || xs.length < 2) return '';
+  const mn = Math.min(...xs), mx = Math.max(...xs), r = mx - mn || 1;
+  const pts = xs.map((v, i) => `${(i/(xs.length-1)*90).toFixed(1)},${(32 - (v-mn)/r*30).toFixed(1)}`).join(' ');
+  const col = xs[xs.length-1] >= xs[0] ? 'var(--up)' : 'var(--down)';
+  let lines = '';
+  if (a) {
+    const y = v => (32 - (v-mn)/r*30).toFixed(1);
+    if (a.frac.res && a.frac.res <= mx && a.frac.res >= mn) lines += `<line x1="0" x2="90" y1="${y(a.frac.res)}" y2="${y(a.frac.res)}" stroke="#ff8a8d" stroke-dasharray="2 2" stroke-width=".8"/>`;
+    if (a.frac.sup && a.frac.sup <= mx && a.frac.sup >= mn) lines += `<line x1="0" x2="90" y1="${y(a.frac.sup)}" y2="${y(a.frac.sup)}" stroke="#5fdc8f" stroke-dasharray="2 2" stroke-width=".8"/>`;
+  }
+  return `<svg class="spark" viewBox="0 0 90 34" preserveAspectRatio="none">${lines}<polyline fill="none" stroke="${col}" stroke-width="1.6" points="${pts}"/></svg>`;
+}
+
+function fibTable(a, krw) {
+  const f = a.fib, rows = f.levels.slice().sort((x, y) => y.p - x.p);
+  let nowIdx = rows.findIndex((r, i) => i < rows.length-1 && a.price <= r.p && a.price >= rows[i+1].p);
+  return `<table><tr><th>${f.up ? '되돌림' : '반등'}</th><th>가격</th></tr>` + rows.map((r, i) =>
+    `<tr class="${i === nowIdx || i === nowIdx+1 ? 'now' : ''}"><td>${r.r === 0 ? (f.up ? '0 (고점)' : '0 (저점)') : r.r === 1 ? (f.up ? '1 (저점)' : '1 (고점)') : r.r}</td><td>${fmtP(r.p, krw)}</td></tr>`).join('') +
+    `</table><div class="muted" style="margin-top:4px">강조된 두 줄 사이에 지금 가격(${fmtP(a.price, krw)})이 있습니다.</div>`;
+}
+
+function card(it) {
+  const krw = tab === 'stocks';
+  const a = it.tf[$('#tf').value] || it.tf['1d'];
+  if (!a) return '';
+  const tags = a.signals.map(s => `<span class="tag ${TAGC[s]||''}">${esc(s)}</span>`).join('') +
+    `<span class="tag">추세 ${esc(a.trend)}</span><span class="tag">${esc(a.fib.zone)}</span>`;
+  const links = krw
+    ? `<a href="https://finance.naver.com/item/main.naver?code=${esc(it.sym)}">네이버 증권</a><a href="https://dart.fss.or.kr/dsab007/main.do?textCrpNm=${encodeURIComponent(it.name)}">공시(DART)</a>`
+    : `<a href="https://www.bitget.com/spot/${esc(it.sym)}USDT">비트겟 현물</a><a href="https://www.bitget.com/futures/usdt/${esc(it.sym)}USDT">비트겟 선물</a>`;
+  return `<div class="item">
+    <div class="top">
+      <div class="nm"><b>${esc(it.name)}</b><div class="muted">${krw ? esc(it.sym) : '거래대금 ' + money(it.qv)}</div></div>
+      ${spark(a.spark, a)}
+      <div class="px"><b>${fmtP(a.price, krw)}</b><span class="${cls(a.chg1)}">${pct(a.chg1)}</span></div>
+    </div>
+    <div>${tags}</div>
+    <div class="stats">
+      <div class="st"><i>거래량</i><span class="${a.vol >= 2 ? 'upc' : ''}">${a.vol == null ? '-' : a.vol.toFixed(1) + '배'}</span></div>
+      <div class="st"><i>RSI</i><span class="${a.rsi <= 30 ? 'dnc' : a.rsi >= 75 ? 'upc' : ''}">${a.rsi == null ? '-' : a.rsi.toFixed(0)}</span></div>
+      <div class="st"><i>저항까지</i><span class="${a.frac.dRes < 0 ? 'upc' : ''}">${a.frac.dRes == null ? '-' : a.frac.dRes < 0 ? '돌파함' : pct(a.frac.dRes)}</span></div>
+      <div class="st"><i>지지 위</i><span class="${a.frac.dSup < 0 ? 'dnc' : ''}">${a.frac.dSup == null ? '-' : pct(a.frac.dSup)}</span></div>
+    </div>
+    <details><summary>자세히 (피보나치 · 프랙탈 · 등락률)</summary>
+      <table>
+        <tr><th>7봉 등락</th><td class="${cls(a.chg7)}">${pct(a.chg7)}</td><th>30봉 등락</th><td class="${cls(a.chg30)}">${pct(a.chg30)}</td></tr>
+        <tr><th>프랙탈 저항</th><td>${fmtP(a.frac.res, krw)}</td><th>프랙탈 지지</th><td>${fmtP(a.frac.sup, krw)}</td></tr>
+        ${krw ? '' : `<tr><th>펀딩비</th><td class="${cls(it.funding)}">${it.funding == null ? '-' : pct(it.funding, 4)}</td><th>점수</th><td>${a.score}</td></tr>`}
+      </table>
+      ${fibTable(a, krw)}
+      <div class="lnk">${links}</div>
+    </details>
+  </div>`;
+}
+
+function render() {
+  const guide = tab === 'guide';
+  $('#listView').hidden = guide; $('#guideView').hidden = !guide;
+  if (guide) return;
+  $('#tf').hidden = tab === 'stocks';
+  if (tab === 'stocks') $('#tf').value = '1d';
+  $('#chips').innerHTML = ['', ...SIGS].map(s => `<button class="chip ${s === sig ? 'on' : ''}" data-s="${esc(s)}">${s || '전체'}</button>`).join('');
+  if (!D) return;
+  const box = D[tab] || {items: []};
+  const tf = $('#tf').value, q = $('#q').value.trim().toLowerCase();
+  let xs = box.items.filter(it => it.tf[tf] || it.tf['1d']);
+  const A = it => it.tf[tf] || it.tf['1d'];
+  if (sig) xs = xs.filter(it => A(it).signals.includes(sig));
+  if (q) xs = xs.filter(it => (it.name + ' ' + it.sym).toLowerCase().includes(q));
+  const s = $('#sort').value, n = v => v ?? -Infinity;
+  const by = {
+    score: (a, b) => A(b).score - A(a).score || n(A(b).vol) - n(A(a).vol),
+    vol: (a, b) => n(A(b).vol) - n(A(a).vol),
+    chg1: (a, b) => n(A(b).chg1) - n(A(a).chg1),
+    chg1a: (a, b) => n(A(a).chg1) - n(A(b).chg1),
+    rsi: (a, b) => (A(a).rsi ?? 999) - (A(b).rsi ?? 999),
+    qv: (a, b) => n(b.qv) - n(a.qv),
+  }[s];
+  xs.sort(by);
+  $('#count').textContent = `${xs.length}개 · 출처: ${box.source || '-'}`;
+  $('#list').innerHTML = xs.length ? xs.map(card).join('') : `<div class="empty">${box.items.length ? '조건에 맞는 항목이 없습니다.' : '첫 자동 업데이트를 기다리는 중입니다. 곧 채워집니다.'}</div>`;
+}
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  tab = b.dataset.tab; sig = ''; render();
+});
+$('#chips').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; sig = c.dataset.s; render(); };
+['#tf', '#sort'].forEach(id => $(id).onchange = render);
+$('#q').oninput = render;
+
+fetch('../data/market.json?' + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null).then(d => {
+  D = d;
+  $('#updated').textContent = d ? `업데이트 ${d.updated} (한국 시간)` : '아직 데이터가 없습니다 — 첫 자동 업데이트를 기다리는 중';
+  render();
+});
+render();
+}
+</script>
+</body>
+</html>

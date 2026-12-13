@@ -1,0 +1,345 @@
+"""시장 레이더 데이터 수집 (정보 전용 — 주문 기능 없음, 인증키 불필요).
+
+코인: 비트겟 공개 시세 (막히면 바이낸스 공개 시세 데이터로 대체)
+주식: 네이버 금융 차트 (막히면 야후 파이낸스로 대체)
+결과: docs/data/market.json
+"""
+import json
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "docs" / "data" / "market.json"
+CFG = json.loads((ROOT / "market_config.json").read_text(encoding="utf-8"))
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+KST = timezone(timedelta(hours=9))
+
+
+def get(url, params=None, timeout=20, raw=False, tries=3):
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    last = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                body = r.read()
+            return body if raw else json.loads(body)
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(1.5 * (i + 1))
+    raise RuntimeError(f"{url[:90]} → {last}")
+
+
+# ───────────── 지표 계산 ─────────────
+
+def sma(xs, n):
+    return sum(xs[-n:]) / n if len(xs) >= n else None
+
+
+def rsi(closes, n=14):
+    if len(closes) <= n:
+        return None
+    gains, losses = [], []
+    for a, b in zip(closes[:-1], closes[1:]):
+        d = b - a
+        gains.append(max(d, 0))
+        losses.append(max(-d, 0))
+    ag = sum(gains[:n]) / n
+    al = sum(losses[:n]) / n
+    for g, l in zip(gains[n:], losses[n:]):
+        ag = (ag * (n - 1) + g) / n
+        al = (al * (n - 1) + l) / n
+    if al == 0:
+        return 100.0
+    return 100 - 100 / (1 + ag / al)
+
+
+def fractals(highs, lows):
+    """윌리엄스 프랙탈(5봉): 가운데 봉이 양옆 2개씩보다 높으면 저항, 낮으면 지지."""
+    up = dn = None
+    for i in range(len(highs) - 3, 1, -1):
+        h = highs[i]
+        if up is None and h > max(highs[i - 2:i]) and h >= max(highs[i + 1:i + 3]):
+            up = (i, h)
+        l = lows[i]
+        if dn is None and l < min(lows[i - 2:i]) and l <= min(lows[i + 1:i + 3]):
+            dn = (i, l)
+        if up and dn:
+            break
+    return up, dn
+
+
+FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1]
+
+
+def analyze(c):
+    """c: [{t,o,h,l,c,v}] 오래된 순."""
+    if len(c) < 30:
+        return None
+    closes = [x["c"] for x in c]
+    highs = [x["h"] for x in c]
+    lows = [x["l"] for x in c]
+    vols = [x["v"] for x in c]
+    price = closes[-1]
+
+    # 피보나치: 최근 90봉 스윙 고점·저점
+    win = c[-90:]
+    hi_i = max(range(len(win)), key=lambda i: win[i]["h"])
+    lo_i = min(range(len(win)), key=lambda i: win[i]["l"])
+    hi, lo = win[hi_i]["h"], win[lo_i]["l"]
+    rng = hi - lo or 1e-12
+    up_swing = lo_i < hi_i  # 저점 → 고점 (상승 후 되돌림)
+    if up_swing:
+        retr = (hi - price) / rng  # 0 = 고점, 1 = 저점
+        levels = [{"r": r, "p": hi - rng * r} for r in FIB]
+    else:
+        retr = (price - lo) / rng  # 하락 후 반등: 0 = 저점, 1 = 고점
+        levels = [{"r": r, "p": lo + rng * r} for r in FIB]
+    if up_swing:
+        if retr < 0.236:
+            zone = "고점 부근"
+        elif retr < 0.382:
+            zone = "얕은 눌림 (0.236~0.382)"
+        elif retr < 0.5:
+            zone = "눌림 (0.382~0.5)"
+        elif retr <= 0.618:
+            zone = "골든존 (0.5~0.618)"
+        elif retr <= 0.786:
+            zone = "깊은 눌림 (0.618~0.786)"
+        else:
+            zone = "저점 부근 (추세 훼손 주의)"
+    else:
+        if retr < 0.236:
+            zone = "하락 후 바닥권"
+        elif retr < 0.382:
+            zone = "약한 반등"
+        elif retr < 0.618:
+            zone = "반등 중 (0.382~0.618 저항대)"
+        else:
+            zone = "강한 반등 (0.618 위)"
+
+    up, dn = fractals(highs, lows)
+    res = up[1] if up else None
+    sup = dn[1] if dn else None
+    prev = closes[-2]
+
+    vavg = sum(vols[-21:-1]) / 20 if len(vols) >= 21 else None
+    vratio = (vols[-1] / vavg) if vavg else None
+    # 진행 중인 봉은 거래량이 덜 찼을 수 있어 직전 완성봉도 같이 봄
+    vratio_prev = (vols[-2] / (sum(vols[-22:-2]) / 20)) if len(vols) >= 22 and sum(vols[-22:-2]) else None
+    vmax = max(v for v in (vratio, vratio_prev) if v is not None) if (vratio or vratio_prev) else None
+
+    r14 = rsi(closes)
+    m20, m60 = sma(closes, 20), sma(closes, 60)
+    if m20 and m60:
+        trend = "상승" if price > m20 > m60 else "하락" if price < m20 < m60 else "횡보"
+    else:
+        trend = "-"
+
+    sig, score = [], 0
+    if up_swing and 0.5 <= retr <= 0.618:
+        sig.append("골든존"); score += 2
+    if vmax and vmax >= 2:
+        sig.append("거래량 급증"); score += 2
+    if res and price > res and prev <= res:
+        sig.append("프랙탈 돌파"); score += 2
+    elif res and price > res:
+        sig.append("저항 위"); score += 1
+    if sup and price < sup:
+        sig.append("지지 이탈"); score -= 2
+    if r14 is not None and r14 <= 30:
+        sig.append("과매도"); score += 1
+    if r14 is not None and r14 >= 75:
+        sig.append("과열"); score -= 1
+    if trend == "상승":
+        score += 1
+    # 골든존 + 거래량 + 지지 위 = 전략 조합 충족
+    if "골든존" in sig and "거래량 급증" in sig and (sup is None or price >= sup):
+        sig.insert(0, "전략 조합"); score += 2
+
+    def chg(n):
+        return (price / closes[-1 - n] - 1) * 100 if len(closes) > n and closes[-1 - n] else None
+
+    return {
+        "price": price,
+        "chg1": chg(1), "chg7": chg(7), "chg30": chg(30),
+        "rsi": r14, "trend": trend,
+        "vol": vmax,
+        "fib": {"hi": hi, "lo": lo, "up": up_swing, "pos": retr, "zone": zone, "levels": levels},
+        "frac": {
+            "res": res, "sup": sup,
+            "dRes": (res / price - 1) * 100 if res else None,
+            "dSup": (price / sup - 1) * 100 if sup else None,
+        },
+        "signals": sig, "score": score,
+        "spark": closes[-60:],
+        "last": c[-1]["t"],
+    }
+
+
+# ───────────── 코인 ─────────────
+
+def bitget_universe():
+    d = get("https://api.bitget.com/api/v2/spot/market/tickers")["data"]
+    rows = []
+    for x in d:
+        s = x.get("symbol", "")
+        if not s.endswith("USDT"):
+            continue
+        rows.append((s[:-4], float(x.get("usdtVolume") or x.get("quoteVolume") or 0)))
+    return rows
+
+
+def bitget_candles(base, tf):
+    g = {"1d": "1day", "4h": "4h"}[tf]
+    d = get("https://api.bitget.com/api/v2/spot/market/candles",
+            {"symbol": base + "USDT", "granularity": g, "limit": 200})["data"]
+    out = [{"t": int(r[0]), "o": float(r[1]), "h": float(r[2]), "l": float(r[3]), "c": float(r[4]), "v": float(r[6] or r[5])} for r in d]
+    return sorted(out, key=lambda x: x["t"])
+
+
+def bitget_funding():
+    try:
+        d = get("https://api.bitget.com/api/v2/mix/market/tickers", {"productType": "USDT-FUTURES"})["data"]
+        return {x["symbol"][:-4]: float(x["fundingRate"]) * 100 for x in d if x.get("fundingRate") not in (None, "")}
+    except Exception as e:  # noqa: BLE001
+        print("펀딩비 실패:", e)
+        return {}
+
+
+BINANCE = "https://data-api.binance.vision/api/v3"
+
+
+def binance_universe():
+    d = get(f"{BINANCE}/ticker/24hr")
+    return [(x["symbol"][:-4], float(x["quoteVolume"])) for x in d if x["symbol"].endswith("USDT")]
+
+
+def binance_candles(base, tf):
+    d = get(f"{BINANCE}/klines", {"symbol": base + "USDT", "interval": tf, "limit": 200})
+    return [{"t": int(r[0]), "o": float(r[1]), "h": float(r[2]), "l": float(r[3]), "c": float(r[4]), "v": float(r[7])} for r in d]
+
+
+def coins():
+    src = "비트겟"
+    try:
+        uni = bitget_universe()
+        candles = bitget_candles
+        bitget_candles("BTC", "1d")  # 실제로 차트도 되는지 확인
+    except Exception as e:  # noqa: BLE001
+        print("비트겟 실패 → 바이낸스 공개 데이터로 대체:", e)
+        src = "바이낸스(대체)"
+        uni = binance_universe()
+        candles = binance_candles
+    excl = set(CFG["coinExclude"])
+    uni = [(b, v) for b, v in uni if b not in excl and not re.search(r"(UP|DOWN|BULL|BEAR|[235]L|[235]S)$", b)]
+    uni.sort(key=lambda x: -x[1])
+    vol = dict(uni)
+    pick = list(CFG["coinAlways"])
+    for b, _ in uni:
+        if len(pick) >= CFG["coinTop"]:
+            break
+        if b not in pick:
+            pick.append(b)
+    fund = bitget_funding() if src == "비트겟" else {}
+    items = []
+    for b in pick:
+        row = {"sym": b, "name": b, "qv": vol.get(b), "funding": fund.get(b), "tf": {}}
+        for tf in ("1d", "4h"):
+            try:
+                a = analyze(candles(b, tf))
+                if a:
+                    row["tf"][tf] = a
+            except Exception as e:  # noqa: BLE001
+                print(b, tf, "실패:", e)
+            time.sleep(0.12)
+        if row["tf"]:
+            items.append(row)
+    print(f"코인 {len(items)}개 ({src})")
+    return {"source": src, "items": items}
+
+
+# ───────────── 주식 ─────────────
+
+def naver_candles(code):
+    body = get("https://fchart.stock.naver.com/sise.nhn",
+               {"symbol": code, "timeframe": "day", "count": 200, "requestType": 0}, raw=True)
+    txt = body.decode("euc-kr", "ignore")
+    out = []
+    for m in re.finditer(r'data="(\d{8})\|([\d.]+)\|([\d.]+)\|([\d.]+)\|([\d.]+)\|(\d+)"', txt):
+        t = int(datetime.strptime(m.group(1), "%Y%m%d").replace(tzinfo=KST).timestamp() * 1000)
+        o, h, l, c, v = (float(m.group(i)) for i in range(2, 7))
+        if c > 0:
+            out.append({"t": t, "o": o, "h": h, "l": l, "c": c, "v": v})
+    if len(out) < 30:
+        raise RuntimeError("네이버 데이터 부족")
+    return out
+
+
+def yahoo_candles(code):
+    d = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{code}", {"range": "1y", "interval": "1d"})
+    r = d["chart"]["result"][0]
+    q = r["indicators"]["quote"][0]
+    out = []
+    for i, t in enumerate(r["timestamp"]):
+        if None in (q["open"][i], q["high"][i], q["low"][i], q["close"][i]):
+            continue
+        out.append({"t": t * 1000, "o": q["open"][i], "h": q["high"][i], "l": q["low"][i], "c": q["close"][i], "v": q["volume"][i] or 0})
+    return out
+
+
+def stocks():
+    items, srcs = [], set()
+    for s in CFG["stocks"]:
+        code = s["code"]
+        short = code.split(".")[0]
+        cand = None
+        if short.isdigit():
+            try:
+                cand = naver_candles(short); srcs.add("네이버 금융")
+            except Exception as e:  # noqa: BLE001
+                print(code, "네이버 실패:", e)
+        if cand is None:
+            try:
+                cand = yahoo_candles(code); srcs.add("야후 파이낸스")
+            except Exception as e:  # noqa: BLE001
+                print(code, "야후 실패:", e)
+                continue
+        a = analyze(cand)
+        if a:
+            items.append({"sym": short, "code": code, "name": s["name"], "tf": {"1d": a}})
+        time.sleep(0.2)
+    print(f"주식 {len(items)}개 ({', '.join(sorted(srcs))})")
+    return {"source": " · ".join(sorted(srcs)) or "-", "items": items}
+
+
+def main():
+    old = {}
+    if OUT.exists():
+        try:
+            old = json.loads(OUT.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            old = {}
+    data = {"updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M")}
+    for key, fn in (("coins", coins), ("stocks", stocks)):
+        try:
+            res = fn()
+            # 이번에 통째로 실패하면 지난 데이터 유지
+            data[key] = res if res["items"] else old.get(key, res)
+        except Exception as e:  # noqa: BLE001
+            print(key, "전체 실패:", e)
+            data[key] = old.get(key, {"source": "-", "items": []})
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    if not data["coins"]["items"] and not data["stocks"]["items"]:
+        sys.exit("데이터를 하나도 받지 못했습니다")
+
+
+if __name__ == "__main__":
+    main()
