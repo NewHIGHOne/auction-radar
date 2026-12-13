@@ -247,6 +247,7 @@ def _fetch_rtms(path, kind, lawd_cd, ymd, name_f, area_f, sub_f) -> list[dict]:
                 "dong": (it.findtext("umdNm") or "").strip(),
                 "jibun": (it.findtext("jibun") or "").strip(),
                 "area": to_float(it.findtext(area_f)),
+                "land": to_float(it.findtext("plottageAr")),  # 단독·다가구 대지면적
                 "price": to_int(it.findtext("dealAmount")),  # 만원
                 "floor": to_int(it.findtext("floor")),
                 "built": to_int(it.findtext("buildYear")),
@@ -299,6 +300,29 @@ def summarize_complexes(region: str, rows: list[dict]) -> list[dict]:
             "recent": [{k: t[k] for k in ("date", "area", "floor", "price")} for t in trades[:8]],
         })
     return out
+
+
+DAGAGU_DONG: dict = {}  # "지역|동" (동 "*" = 지역 전체) → 다가구(원룸건물) 매매 통계
+
+
+def summarize_dagagu(region: str, rows: list[dict]) -> None:
+    """다가구 건물 전체 매매: 동별 거래가·연면적 평당가·대지 평당가 중간값."""
+    dg = [r for r in rows if r.get("sub") == "다가구" and r["price"]]
+    groups: dict[str, list[dict]] = {"*": dg}
+    for r in dg:
+        groups.setdefault(r["dong"], []).append(r)
+    for dong, ts in groups.items():
+        if not ts:
+            continue
+        pb = [t["price"] / (t["area"] / PYEONG) for t in ts if t["area"]]
+        pl = [t["price"] / (t["land"] / PYEONG) for t in ts if t.get("land")]
+        DAGAGU_DONG[f"{region}|{dong}"] = {
+            "n": len(ts), "price": int(statistics.median([t["price"] for t in ts])),
+            "area": round(statistics.median([t["area"] for t in ts if t["area"]] or [0]), 1),
+            "land": round(statistics.median([t["land"] for t in ts if t.get("land")] or [0]), 1),
+            "perBldg": int(statistics.median(pb)) if pb else 0, "perLand": int(statistics.median(pl)) if pl else 0,
+            "built": int(statistics.median([t["built"] for t in ts if t["built"]] or [0])),
+        }
 
 
 def summarize_dongs(region: str, rows: list[dict]) -> list[dict]:
@@ -510,6 +534,22 @@ def court_rows(sess: CourtSession, lawd: str) -> list[dict]:
     return []
 
 
+LAND_WORDS = ("대지", "토지", "대 ", "전 ", "답 ", "임야", "잡종지")
+
+
+def split_areas(txt: str) -> tuple[float, float]:
+    """법원 면적 글자에서 대지면적·건물면적(층별 합계)을 대략 분리."""
+    land = bldg = 0.0
+    for m in re.finditer(r"([\d,.]+)\s*㎡", txt or ""):
+        v = to_float(m.group(1).replace(",", ""))
+        before = (txt[max(0, m.start() - 14):m.start()])
+        if any(w in before for w in LAND_WORDS) and not land:
+            land = v
+        elif re.search(r"건물|층|주택|근린|다가구|원룸|지하|옥탑", before):
+            bldg += v
+    return land, round(bldg, 2)
+
+
 def build_auction_item(r: dict, region: str) -> dict:
     area = 0.0
     m = re.search(r"([\d.]+)\s*㎡", f"{r.get('areaList', '')} {r.get('pjbBuldList', '')}")
@@ -540,6 +580,7 @@ def build_auction_item(r: dict, region: str) -> dict:
         "type": classify(r.get("sclsUtilCd", ""), r.get("dspslUsgNm", "")), "usage": r.get("dspslUsgNm", ""),
         "region": region, "dong": r.get("hjguDong", ""), "building": r.get("buldNm", ""),
         "address": r.get("printSt") or r.get("convAddr", ""), "area": area,
+        "areaText": re.sub(r"\s+", " ", f"{r.get('areaList', '')} {r.get('pjbBuldList', '')}").strip()[:200],
         "appraisal": round(appraisal), "minPrice": round(minimum), "fails": fails,
         "rate": round(minimum / appraisal, 3) if appraisal else 0,
         "saleDate": str(r.get("maeGiil", "") or ""), "note": str(r.get("mulBigo", "") or "")[:300],
@@ -569,6 +610,24 @@ def match_market(item: dict, complexes: list[dict]) -> None:
         rd = RENT_DONG.get("|".join(("단독다가구", item["region"], item["dong"], "원룸")))
         if rd and rd["wn"] >= 2:
             item.update({"roomDep": rd["wolDep"], "roomRent": rd["wolRent"], "roomFrom": f"{item['dong']} 원룸 월세 {rd['wn']}건 중간값"})
+        d = DAGAGU_DONG.get(f"{item['region']}|{item['dong']}")
+        where = item["dong"]
+        if not d or d["n"] < 3:
+            d, where = DAGAGU_DONG.get(f"{item['region']}|*"), item["region"]
+        if not d:
+            return
+        land, bldg = split_areas(item.get("areaText", ""))
+        ests = []
+        if bldg and d["perBldg"]:
+            ests.append(d["perBldg"] * bldg / PYEONG)
+        if land and d["perLand"]:
+            ests.append(d["perLand"] * land / PYEONG)
+        item.update({"landArea": land, "bldgArea": bldg,
+                     "dagaguRef": {"where": where, "n": d["n"], "price": d["price"], "area": d["area"], "land": d["land"],
+                                   "perBldg": d["perBldg"], "perLand": d["perLand"], "built": d["built"]}})
+        if ests:
+            item.update({"market": round(sum(ests) / len(ests)), "marketApprox": True,
+                         "marketFrom": f"{where} 다가구 거래 {d['n']}건 평당가 × " + ("대지·건물 면적" if len(ests) == 2 else "건물 면적" if bldg else "대지 면적") + " 추정"})
         return
     if not kind or not item["minPrice"]:
         return
@@ -862,6 +921,7 @@ def main() -> int:
     if os.environ.get("COURT_ONLY") == "true":  # 법원경매만 빠르게 점검
         saved = load_json(DATA_DIR / "trades.json", {})
         RENT_DONG.update(saved.get("rentDongs", {}))
+        DAGAGU_DONG.update(saved.get("dagaguDongs", {}))
         prev_all = load_json(DATA_DIR / "auction.json", {})
         prev, prev_ended = prev_all.get("items", []), prev_all.get("ended", [])
         auction = fetch_court(saved.get("complexes", []), geo_names)
@@ -889,6 +949,8 @@ def main() -> int:
                 complexes += summarize_complexes(region["name"], rows)
             else:
                 dongs += summarize_dongs(region["name"], rows)
+                if kind == "단독다가구":
+                    summarize_dagagu(region["name"], rows)
         status[kind] = "ok" if approved else "미신청"
 
     for kind in RENT:
@@ -910,7 +972,7 @@ def main() -> int:
     attach_coords(complexes, geo_names)
     save_json("trades.json", {
         "updated": today().isoformat(), "months": CONFIG.get("months", 6),
-        "status": status, "complexes": complexes, "dongs": dongs, "rentDongs": RENT_DONG,
+        "status": status, "complexes": complexes, "dongs": dongs, "rentDongs": RENT_DONG, "dagaguDongs": DAGAGU_DONG,
     })
 
     prev_all = load_json(DATA_DIR / "auction.json", {})
