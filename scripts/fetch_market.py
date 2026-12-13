@@ -189,11 +189,14 @@ def analyze(c):
 # ───────────── 코인 ─────────────
 
 def bitget_universe():
+    # areaSymbol=yes 는 토큰화 주식(rGOOG 등) 같은 별도 구역 상품 → 진짜 코인만 남김
+    sym = get("https://api.bitget.com/api/v2/spot/public/symbols")["data"]
+    ok = {x["symbol"] for x in sym if x.get("areaSymbol") == "no" and x.get("status") == "online" and x.get("quoteCoin") == "USDT"}
     d = get("https://api.bitget.com/api/v2/spot/market/tickers")["data"]
     rows = []
     for x in d:
         s = x.get("symbol", "")
-        if not s.endswith("USDT"):
+        if s not in ok:
             continue
         rows.append((s[:-4], float(x.get("usdtVolume") or x.get("quoteVolume") or 0)))
     return rows
