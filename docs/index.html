@@ -650,6 +650,7 @@ function renderAuctions() {
         <button class="act sub" onclick="toMap('${k}')">지도</button>
         <button class="act sub" onclick="mockBid('${k}')">🎯 모의입찰</button>
       </div>
+      <div class="btns"><button class="act sub" onclick="askPickle('${k}')">📞 AI 비서에게 전화 확인 맡기기 (문구 복사)</button></div>
       <div class="btns">
         <button class="act sub" onclick="openWithCase('${esc(a.case)}', 'https://www.courtauction.go.kr')">법원경매 (명세서)</button>
         <button class="act sub" onclick="openWithCase('${esc(a.case)}', 'https://www.tankauction.com')">탱크옥션 (등기부)</button>
@@ -723,6 +724,26 @@ function renderMock() {
 window.copyMock = () => {
   const t = "모의입찰 결과 같이 봐줘\n" + mockLoad().map(x => `- ${x.court} ${x.case} ${x.name} (${x.region} ${x.type}) 감정가 ${x.appraisal}만 최저가 ${x.minPrice}만 → 내 가격 ${x.bid}만 / ${mockResult(x).t}`).join("\n");
   (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => alert("복사했습니다. Claude 채팅에 붙여넣으세요.")).catch(() => prompt("복사하세요", t));
+};
+// 피클 같은 전화 대행 AI 비서에 붙여넣을 요청문 (관리사무소·중개사무소 확인)
+window.askPickle = (key) => {
+  const a = findAuction(key); if (!a) return;
+  const name = a.building || "", addr = a.address || "", area = a.area ? `${a.area}㎡` : "";
+  const t = `전화로 아래 내용을 확인해 줘. 통화할 때 내 AI 비서라고 먼저 밝히고 짧고 정중하게 물어봐 줘. 개인정보라 안 알려주는 건 억지로 묻지 마.
+
+대상 물건: ${addr}${name ? ` (${name})` : ""} ${area}
+(법원 경매 ${a.court} ${a.case} 물건이야. 경매 얘기는 꼭 필요할 때만 해.)
+
+1) ${name ? `${name} 관리사무소` : "이 건물 관리사무소(없으면 건물 관리인)"}에 전화
+ - 이 호수 미납 관리비가 있는지, 있으면 대략 얼마·몇 달인지
+ - 지금 사람이 살고 있는지(공실인지)
+ - 누수·하자 민원이나 대규모 수선 예정(예: 엘리베이터·배관 교체)이 있는지
+2) 근처 공인중개사무소 3곳에 전화 (같은 ${a.type}, 비슷한 면적 기준)
+ - 지금 매매 호가와 최근 실제 거래 가격
+ - 전세 시세, 월세(보증금/월세) 시세
+ - 매물·전세가 잘 나가는 편인지, 급매가 있는지
+3) 결과를 표로 정리해 줘: 항목 / 답변 / 어디서 들었는지`;
+  (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => alert("복사했습니다. 피클 같은 AI 비서 앱에 붙여넣으세요.\n결과가 오면 그대로 Claude 채팅에 붙여넣으면 함께 판단해 드립니다.")).catch(() => prompt("아래 내용을 복사하세요", t));
 };
 const findAuction = (key) => auctions.find(a => a.case + a.itemNo === key);
 window.toCalc = (key) => {
