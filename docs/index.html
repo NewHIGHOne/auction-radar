@@ -74,7 +74,7 @@
 <section id="tab-auction" class="on">
   <div class="row">
     <select id="aRegion"><option value="">전체 지역</option></select>
-    <select id="aType"><option value="">전체 종류</option></select>
+    <select id="aType"><option value="">전체 종류 (단독주택 빼고)</option></select>
   </div>
   <div class="row">
     <select id="aSort">
@@ -247,6 +247,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&
 const riskInfo = (s) => s < 20 ? ["낮음","good"] : s < 45 ? ["주의","warn"] : ["높음","bad"];
 // ---------- 현실 계산 모델 (예상 낙찰가·대출·세후) ----------
 const RESID = ["아파트", "다세대", "연립", "단독", "오피스텔"];
+const HIDE = ["단독"];  // 단독·다가구: 시세 자동 계산이 안 되고 임차인·명도 문제가 많아 기본 목록·지도에서 숨김 (종류에서 "단독"을 고르면 보임)
 const naverLand = (region, dong, name) => "https://m.search.naver.com/search.naver?query=" + encodeURIComponent(`${region || ""} ${dong || ""} ${name || ""} 매물`.replace(/\s+/g, " ").trim());
 const BANG = (region) => region === "화성시" ? 2800 : region === "춘천시" ? 2500 : 2500;  // 방공제(소액임차 최우선변제금)
 const cutOf = (a) => a.fails > 0 && a.appraisal ? (1 - Math.pow(a.minPrice / a.appraisal, 1 / a.fails) > 0.25 ? 0.3 : 0.2) : 0.2;
@@ -400,7 +401,7 @@ function renderMap() {
   });
   auctionLayer.clearLayers();
   if (layers.includes("경매 물건")) {
-    auctions.filter(a => a.coord && priceOk(a) && (!$("mPrice").value || mPriceOk(a._m?.bid ?? a.minPrice)) && (!region || a.region === region)).forEach(a => {
+    auctions.filter(a => a.coord && !HIDE.includes(a.type) && priceOk(a) && (!$("mPrice").value || mPriceOk(a._m?.bid ?? a.minPrice)) && (!region || a.region === region)).forEach(a => {
       const m = L.marker(a.coord, { icon: L.divIcon({ className: "", iconSize: [26, 26],
         html: `<div style="width:26px;height:26px;border-radius:6px;background:${CLS_COLOR[a._c[1]]};color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff">${a.fails}</div>` }) })
         .bindPopup(auctionPopup(a)).addTo(auctionLayer);
@@ -541,7 +542,7 @@ function renderDongs() {
 function renderAuctions() {
   const region = $("aRegion").value, type = $("aType").value, maxRisk = +$("aRisk").value, sort = $("aSort").value;
   const use = $("aUse").value;
-  const list = auctions.filter(a => priceOk(a) && (!region || a.region === region) && (!type || a.type === type) && a.riskScore <= maxRisk &&
+  const list = auctions.filter(a => priceOk(a) && (!region || a.region === region) && (type ? a.type === type : !HIDE.includes(a.type)) && a.riskScore <= maxRisk &&
     (!use || (use === "safe" ? a._c[1] !== "red" : use === "pick" ? ["live", "inv", "both"].includes(a._c[1]) : [use, use + "2", "both"].includes(a._c[1]))));
   const key = { roi: a => -(a.riskScore >= 35 ? -9 : (isFinite(a._m?.roe) ? a._m.roe : -9)), rate: a => a.rate || 9, date: a => a.saleDate || "9", risk: a => a.riskScore, cash: a => a._m?.cash ?? 1e9 };
   list.sort((a, b) => key[sort](a) < key[sort](b) ? -1 : key[sort](a) > key[sort](b) ? 1 : 0);
