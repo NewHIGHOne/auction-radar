@@ -454,6 +454,15 @@ function renderMap() {
       bounds.push(a.coord);
     });
   }
+  if (layers.includes("원룸·원룸건물")) {
+    oneRoomSpots().filter(o => !region || o.region === region).forEach(o => {
+      const c = dongCoord(o.region, o.dong); if (!c) return;
+      L.marker(c, { icon: L.divIcon({ className: "", iconSize: [26, 26],
+        html: `<div style="width:26px;height:26px;border-radius:50%;background:#f59e0b;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff">원</div>` }) })
+        .bindPopup(oneRoomPopup(o)).addTo(auctionLayer);
+      bounds.push(c);
+    });
+  }
   if (layers.includes("공매")) {
     onbids.filter(o => o.cltrType === "부동산").forEach(o => {
       const c = onbidCoord(o); if (!c || (region && o._region !== region)) return;
@@ -512,6 +521,43 @@ function rentStats(c) {
   return c._rs = out;
 }
 const rentLine = (r) => `${r.band}: ${r.jeonse ? `전세 ${won(r.jeonse)} (<b>${pct(r.jr)}</b>, 갭 ${won(r.price - r.jeonse)})` : ""}${r.jeonse && r.wolRent ? " · " : ""}${r.wolRent ? `월세 ${won(r.wolDep)}/${r.wolRent}만 (연 <b>${pct(r.wy)}</b>)` : ""}`;
+// 원룸(단독·다가구 방 하나) 월세 + 원룸건물(다가구 건물 전체) 매매 — 동 단위
+let RENTDONGS = {}, DAGAGU = {}, _spots = null;
+function oneRoomSpots() {
+  if (_spots) return _spots;
+  const m = {};
+  Object.entries(RENTDONGS).forEach(([k, v]) => { const [kind, region, dong, band] = k.split("|"); if (kind === "단독다가구" && band === "원룸" && v.wn + v.jn >= 2) (m[region + "|" + dong] ||= { region, dong }).room = v; });
+  Object.entries(DAGAGU).forEach(([k, v]) => { const [region, dong] = k.split("|"); if (dong !== "*" && v.n >= 1) (m[region + "|" + dong] ||= { region, dong }).bldg = v; });
+  return _spots = Object.values(m);
+}
+const _dongC = {};
+function dongCoord(region, dong) {
+  const key = region + "|" + dong; if (key in _dongC) return _dongC[key];
+  const umd = dong.split(" ")[0];
+  let pts = complexes.filter(c => c.region === region && c.lat != null && c.dong === dong).map(c => [c.lat, c.lng])
+    .concat(auctions.filter(a => a.region === region && a.coord && a.dong === dong).map(a => a.coord));
+  if (!pts.length) pts = complexes.filter(c => c.region === region && c.lat != null && c.dong.startsWith(umd)).map(c => [c.lat, c.lng]);
+  return _dongC[key] = pts.length ? [pts.reduce((s, p) => s + p[0], 0) / pts.length + 0.0012, pts.reduce((s, p) => s + p[1], 0) / pts.length + 0.0012] : null;
+}
+function oneRoomPopup(o) {
+  const r = o.room, b = o.bldg;
+  return `<b>${esc(o.region)} ${esc(o.dong)}</b> <span style="color:#888">원룸 · 원룸건물(다가구) · 위치는 동 중심</span><br>` +
+    (r ? `<b>원룸 한 칸</b>: ${r.wolRent ? `월세 <b>${won(r.wolDep)}/${r.wolRent}만</b> (${r.wn}건)` : ""}${r.jeonse ? ` · 전세 ${won(r.jeonse)} (${r.jn}건)` : ""}<br>` : `<span style="color:#888">원룸 월세 자료 없음</span><br>`) +
+    (b ? `<b>원룸건물 통째</b>: 매매 중간값 <b>${won(b.price)}</b> (${b.n}건)<br><span style="color:#888">연면적 약 ${Math.round(b.area)}㎡ · 대지 약 ${Math.round(b.land)}㎡ · ${b.built || "?"}년식<br>건물 평당 ${won(b.perBldg)} · 대지 평당 ${won(b.perLand)}</span><br>` +
+      (r?.wolRent && b.area ? `<span style="color:#888">방 개수 대략 ${Math.max(1, Math.round(b.area / 25))}개(연면적÷25㎡) 가정 시 연 월세 ${won(Math.round(b.area / 25) * r.wolRent * 12)} → 매매가 대비 ${pct(Math.round(b.area / 25) * r.wolRent * 12 / b.price)}</span><br>` : "")
+      : `<span style="color:#888">이 동 원룸건물 매매 자료 없음</span><br>`) +
+    (b ? `<button onclick="useOneRoom('${esc(o.region)}','${esc(o.dong)}')">원룸건물 계산</button>` : "");
+}
+window.useOneRoom = (region, dong) => {
+  const o = oneRoomSpots().find(x => x.region === region && x.dong === dong); if (!o?.bldg) return;
+  currentAuction = null;
+  $("appraisal").value = o.bldg.price; $("bid").value = o.bldg.price; $("fails").value = 0; $("market").value = o.bldg.price;
+  $("roomDep").value = o.room?.wolDep || ""; $("roomRent").value = o.room?.wolRent || ""; $("rooms").value = o.bldg.area ? Math.max(1, Math.round(o.bldg.area / 25)) : "";
+  $("bang").value = BANG(region);
+  $("calcTarget").style.display = "block";
+  $("calcTarget").innerHTML = `<h3>${esc(region)} ${esc(dong)} 원룸건물 (동네 평균)</h3><div class="muted">매매 중간값 ${won(o.bldg.price)} · 연면적 약 ${Math.round(o.bldg.area)}㎡ · ${o.bldg.n}건 기준. 방 개수는 연면적÷25㎡로 넣었으니 실제 매물의 방 개수로 고치세요.</div><div class="btns"><button class="act sub" onclick="resetCalc()">새로 계산</button></div>`;
+  setMode("room"); showTab("calc");
+};
 function complexPopup(c) {
   const bands = c.bands.map(b => `${b.band}: <b>${won(b.median)}</b> (${b.count}건)`).join("<br>") +
     (rentStats(c).length ? "<br><span style='color:#888'>전월세 (매매가 대비)</span><br>" + rentStats(c).map(rentLine).join("<br>") : "");
@@ -1037,13 +1083,13 @@ function renderOnbid() {
 
 // ---------- 데이터 불러오기 ----------
 function initLayerChips() {
-  const types = ["경매 물건", "공매", ...new Set(complexes.map(c => c.type))];
+  const types = ["경매 물건", "공매", "원룸·원룸건물", ...new Set(complexes.map(c => c.type))];
   chips($("layerChips"), types, layers, v => { layers = v; renderMap(); }, true);
 }
 Promise.all(["trades", "auction", "onbid", "sold"].map(n =>
   fetch(`data/${n}.json?` + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)))
 .then(([t, a, o, sd]) => {
-  complexes = t?.complexes || []; dongs = t?.dongs || []; auctions = a?.items || []; ENDED = a?.ended || []; onbids = o?.items || [];
+  complexes = t?.complexes || []; dongs = t?.dongs || []; RENTDONGS = t?.rentDongs || {}; DAGAGU = t?.dagaguDongs || {}; auctions = a?.items || []; ENDED = a?.ended || []; onbids = o?.items || [];
   SOLD = sd?.items || []; buildSoldStats(); renderSold(sd);
   complexes.forEach((c, i) => { c.type = c.type || "아파트"; c._i = i; });
   // 법원 용도가 "연립주택,다세대,빌라"처럼 여러 개면 '기타'로 들어오던 것 보정
