@@ -119,7 +119,13 @@
   <div class="muted" style="margin-bottom:6px"><span class="tag live">실거주 추천</span> 예상 낙찰가로 사도 일반 매매보다 10%↑ 쌈 · <span class="tag inv">투자 추천</span> 1년 안에 팔아도 세후 내 돈 대비 15%↑ · <span class="tag both">둘 다</span> · <span class="tag red">위험</span> 인수 권리·지분 · <span class="tag gray">관망</span> 시세 수준 · <span class="tag live2">점선</span> 시세 자료 없음 (직접 확인)</div>
   <div class="muted" id="aCount"></div>
   <div class="card list" id="auctionList"></div>
-  <div class="note">※ 예상 낙찰가는 최저가가 아니라 실제로 낙찰될 만한 값(아파트 감정가의 87%, 빌라·오피스텔 80%, 그 외 75%, 단 직전 회차 최저가·시세 95%를 넘지 않게)으로 잡았습니다. 대출은 감정가 70%와 낙찰가 80% 중 작은 값에서 방공제(소액임차 최우선변제금, 경기 2,500만·화성 2,800만)를 빼고 주택은 6억 한도(비주택은 감정가 60%)로 계산했습니다(무주택·비규제지역 기준). 세후 수익은 1년 보유 후 시세에 판다고 보고 취득세·법무비·명도 300만·수리 500만·이자 4.5%·중개 0.5%·단기 양도세(주택 77%, 비주택 55%)를 뺀 값입니다. 리스크 점수는 법원 비고란의 위험 단어로 매긴 참고용이며, 입찰 전 매각물건명세서와 등기부를 반드시 직접 확인하세요.</div>
+  <div class="card" id="soldCard">
+    <h3>실제 낙찰가율 (최근 1년 · 관심 지역)</h3>
+    <div class="muted">매각기일이 지나 목록에서 빠진 물건을 법원 사건 조회로 확인해 모읍니다. 매일 조금씩 쌓입니다.</div>
+    <div id="soldStats"></div>
+    <div id="soldRecent"></div>
+  </div>
+  <div class="note">※ 예상 낙찰가는 최저가가 아니라 실제로 낙찰될 만한 값입니다. 같은 지역·종류의 실제 낙찰 사례가 5건 이상 모이면 그 낙찰가율 중앙값을, 아니면 기본값(아파트 감정가의 87%, 빌라·오피스텔 80%, 그 외 75%)을 쓰고, 직전 회차 최저가·시세 95%를 넘지 않게 잡았습니다. 대출은 감정가 70%와 낙찰가 80% 중 작은 값에서 방공제(소액임차 최우선변제금, 경기 2,500만·화성 2,800만)를 빼고 주택은 6억 한도(비주택은 감정가 60%)로 계산했습니다(무주택·비규제지역 기준). 세후 수익은 1년 보유 후 시세에 판다고 보고 취득세·법무비·명도 300만·수리 500만·이자 4.5%·중개 0.5%·단기 양도세(주택 77%, 비주택 55%)를 뺀 값입니다. 리스크 점수는 법원 비고란의 위험 단어로 매긴 참고용이며, 입찰 전 매각물건명세서와 등기부를 반드시 직접 확인하세요.</div>
 </section>
 
 <!-- 2. 지도·시세 -->
@@ -241,11 +247,32 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&
 const riskInfo = (s) => s < 20 ? ["낮음","good"] : s < 45 ? ["주의","warn"] : ["높음","bad"];
 // ---------- 현실 계산 모델 (예상 낙찰가·대출·세후) ----------
 const RESID = ["아파트", "다세대", "연립", "단독", "오피스텔"];
+const naverLand = (region, dong, name) => "https://m.search.naver.com/search.naver?query=" + encodeURIComponent(`${region || ""} ${dong || ""} ${name || ""} 매물`.replace(/\s+/g, " ").trim());
 const BANG = (region) => region === "화성시" ? 2800 : region === "춘천시" ? 2500 : 2500;  // 방공제(소액임차 최우선변제금)
 const cutOf = (a) => a.fails > 0 && a.appraisal ? (1 - Math.pow(a.minPrice / a.appraisal, 1 / a.fails) > 0.25 ? 0.3 : 0.2) : 0.2;
+// 실제 낙찰 사례(sold.json) — 지역+종류 5건 이상이면 그 중앙값, 아니면 종류 전체, 그것도 없으면 기본값
+let SOLD = [], SOLDSTAT = {};
+const median = (xs) => { const v = xs.slice().sort((a, b) => a - b), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+function buildSoldStats() {
+  const d = new Date(); d.setFullYear(d.getFullYear() - 1);
+  const cut = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+  const g = {};
+  SOLD.filter(x => x.rate > 0.2 && x.rate < 2 && (x.soldDate || x.saleDate || "") >= cut).forEach(x => {
+    [`${x.region}|${x.type}`, `*|${x.type}`].forEach(k => (g[k] = g[k] || []).push(x.rate));
+  });
+  SOLDSTAT = Object.fromEntries(Object.entries(g).map(([k, v]) => [k, { n: v.length, med: median(v) }]));
+}
+function soldRate(a) {
+  const s = SOLDSTAT[`${a.region}|${a.type}`], t = SOLDSTAT[`*|${a.type}`];
+  if (s && s.n >= 5) return { r: s.med, label: `${a.region} ${a.type} 실제 낙찰 ${s.n}건 중앙값 ${Math.round(s.med * 100)}%` };
+  if (t && t.n >= 5) return { r: t.med, label: `관심 지역 전체 ${a.type} 실제 낙찰 ${t.n}건 중앙값 ${Math.round(t.med * 100)}%` };
+  return null;
+}
+const defaultRate = (a) => a.type === "아파트" ? 0.87 : ["다세대", "연립", "오피스텔"].includes(a.type) ? 0.8 : 0.75;
 function expectBid(a) {
   if (!a.appraisal || !a.minPrice) return a.minPrice || 0;
-  const r = a.type === "아파트" ? 0.87 : ["다세대", "연립", "오피스텔"].includes(a.type) ? 0.8 : 0.75;
+  const sr = soldRate(a);
+  const r = sr ? Math.min(1.1, Math.max(0.4, sr.r)) : defaultRate(a);
   const prev = a.fails > 0 ? a.minPrice / (1 - cutOf(a)) : a.appraisal;
   let e = Math.min(a.appraisal * r, prev);
   if (a.market) e = Math.min(e, a.market * 0.95);
@@ -403,7 +430,8 @@ function renderMap() {
     return `<div class="item"><span class="tag">${esc(c.type)}</span> <b>${esc(c.apt)}</b> <span class="muted">${esc(c.region)} ${esc(c.dong)} · ${c.built || "?"}년</span><br>
       ${b ? `${b.band} 중간값 <b>${won(b.median)}</b> · 평당 ${won(b.perPyeong)} · ${c.count}건` : ""}
       ${rentStats(c).length ? `<br><span class="muted">${rentStats(c).slice(0, 2).map(rentLine).join("<br>")}</span>` : ""}
-      <div class="btns"><button class="act" onclick="useMarket(${b ? b.median : 0}, '${esc(c.apt + " " + (b ? b.band : ""))}')">이 시세로 계산</button></div></div>`;
+      <div class="btns"><button class="act" onclick="useMarket(${b ? b.median : 0}, '${esc(c.apt + " " + (b ? b.band : ""))}')">이 시세로 계산</button>
+        <a class="act sub" target="_blank" href="${naverLand(c.region, c.dong, c.apt)}">네이버 매물·호가</a></div></div>`;
   }).join("") : `<div class="muted">표시할 거래가 없습니다. 위에서 종류를 골라 보세요.</div>`;
 }
 
@@ -484,7 +512,7 @@ window.useMarket = (v, label) => {
 };
 function calcTargetHtml(a) {
   return `<h3>${esc(a.building || a.type)}</h3><div class="muted">${esc(a.court)} ${esc(a.case)} · ${a.area ? a.area + "㎡ · " : ""}매각기일 ${ymd(a.saleDate)}${a.market ? "" : "<br>※ 주변 시세는 직접 입력하세요"}</div>
-    <div style="margin-top:6px"><span class="tag ${a._c?.[1] || "gray"}">${esc(a._c?.[0] || "")}</span> 최저가 ${won(a.minPrice)} · 입찰가에는 <b>예상 낙찰가 ${won(expectBid(a))}</b>를 넣었습니다 (바꿔 보세요)</div>
+    <div style="margin-top:6px"><span class="tag ${a._c?.[1] || "gray"}">${esc(a._c?.[0] || "")}</span> 최저가 ${won(a.minPrice)} · 입찰가에는 <b>예상 낙찰가 ${won(expectBid(a))}</b>를 넣었습니다 (바꿔 보세요)<br><span class="muted">낙찰가율 근거: ${esc(soldRate(a)?.label || `기본값 ${Math.round(defaultRate(a) * 100)}% (실제 낙찰 사례가 5건 모이면 자동으로 바뀜)`)}</span></div>
     ${extraRisk.names.length ? `<div style="margin-top:6px">${extraRisk.names.map(n => `<span class="tag red">${esc(n)}</span>`).join("")}</div>` : ""}
     <div class="btns"><button class="act sub" onclick="resetCalc()">새로 계산 (물건 지우기)</button></div>`;
 }
@@ -540,10 +568,20 @@ function renderAuctions() {
       <div class="btns">
         <button class="act sub" onclick="openWithCase('${esc(a.case)}', 'https://www.courtauction.go.kr')">법원경매 (명세서)</button>
         <button class="act sub" onclick="openWithCase('${esc(a.case)}', 'https://www.tankauction.com')">탱크옥션 (등기부)</button>
-      </div></div>`;
+      </div>
+      ${a.building && RESID.includes(a.type) ? `<div class="btns"><a class="act sub" target="_blank" href="${naverLand(a.region, a.dong, a.building)}">네이버 매물·호가 (같은 단지 지금 매물)</a></div>` : ""}</div>`;
   }).join("") : `<div class="muted">${auctions.length ? "조건에 맞는 물건이 없습니다." : "경매 물건 데이터가 아직 없습니다. 다음 자동 업데이트를 기다려 주세요."}</div>`;
 }
 ["aRegion","aType","aSort","aRisk","aUse"].forEach(id => $(id).onchange = renderAuctions);
+function renderSold(sd) {
+  const rows = Object.entries(SOLDSTAT).filter(([k]) => !k.startsWith("*|")).sort((x, y) => y[1].n - x[1].n);
+  $("soldStats").innerHTML = rows.length ? `<table><tr><th>지역</th><th>종류</th><th>건수</th><th>낙찰가율</th></tr>` +
+    rows.map(([k, v]) => { const [r, ty] = k.split("|"); return `<tr><td>${esc(r)}</td><td>${esc(ty)}</td><td>${v.n}</td><td><b>${Math.round(v.med * 100)}%</b>${v.n < 5 ? ' <span class="muted">(5건 미만 · 아직 계산에 안 씀)</span>' : ""}</td></tr>`; }).join("") + `</table>`
+    : `<div class="muted" style="margin-top:6px">아직 모인 낙찰 사례가 없습니다.${sd?.pending?.length ? ` 확인 대기 ${sd.pending.length}건.` : ""} 매각기일이 지난 물건부터 자동으로 채워집니다.</div>`;
+  const recent = SOLD.slice().sort((a, b) => (b.soldDate || "").localeCompare(a.soldDate || "")).slice(0, 15);
+  $("soldRecent").innerHTML = recent.length ? `<h3 style="margin-top:12px">최근 낙찰</h3><table><tr><th>날짜</th><th>물건</th><th>감정가 → 낙찰가</th></tr>` +
+    recent.map(x => `<tr><td>${esc(ymd(x.soldDate))}</td><td>${esc(x.region)} ${esc(x.type)}<br><span class="muted">${esc(x.building || x.dong || "")} ${x.fails ? `· 유찰 ${x.fails}회` : ""}</span></td><td>${won(x.appraisal)} → <b>${won(x.price)}</b><br><span class="muted">${pct(x.rate)}</span></td></tr>`).join("") + `</table>` : "";
+}
 $("aPrice").onchange = () => { renderAuctions(); renderMap(); };
 
 const findAuction = (key) => auctions.find(a => a.case + a.itemNo === key);
@@ -810,10 +848,11 @@ function initLayerChips() {
   const types = ["경매 물건", "공매", ...new Set(complexes.map(c => c.type))];
   chips($("layerChips"), types, layers, v => { layers = v; renderMap(); }, true);
 }
-Promise.all(["trades", "auction", "onbid"].map(n =>
+Promise.all(["trades", "auction", "onbid", "sold"].map(n =>
   fetch(`data/${n}.json?` + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)))
-.then(([t, a, o]) => {
+.then(([t, a, o, sd]) => {
   complexes = t?.complexes || []; dongs = t?.dongs || []; auctions = a?.items || []; onbids = o?.items || [];
+  SOLD = sd?.items || []; buildSoldStats(); renderSold(sd);
   complexes.forEach(c => { c.type = c.type || "아파트"; });
   // 법원 용도가 "연립주택,다세대,빌라"처럼 여러 개면 '기타'로 들어오던 것 보정
   auctions.forEach(a => { if (a.type === "기타" && /다세대|연립|빌라/.test(a.usage || "") && !/근린|상가|공장|토지/.test(a.usage || "")) a.type = "다세대"; });
