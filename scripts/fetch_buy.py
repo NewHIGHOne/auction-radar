@@ -2,8 +2,8 @@
 
 환율: frankfurter.app(유럽중앙은행) → 막히면 open.er-api.com (1위안·1달러가 몇 원인지)
 뉴스: 구글 뉴스 RSS — 구매대행·플랫폼 정책 변경 소식
-소싱 후보: 네이버 쇼핑 검색 API(국내 판매가·경쟁 상품 수) + 데이터랩 검색어 트렌드(요즘 뜨는지)
-          — GitHub Secrets 에 NAVER_CLIENT_ID / NAVER_CLIENT_SECRET 이 있을 때만 (없으면 건너뜀)
+소싱 후보: 네이버 API HUB 쇼핑 인사이트(쇼핑 클릭 추이) + 검색어 트렌드 — 최근 4주 ÷ 이전 8주
+          — GitHub Secrets 에 NAVER_CLIENT_ID / NAVER_CLIENT_SECRET (API HUB 키) 이 있을 때만
 결과: docs/data/buy.json
 """
 import html
@@ -102,55 +102,76 @@ SEEDS = [
 ]
 
 
-def naver(path, params=None, body=None):
-    cid, sec = os.environ.get("NAVER_CLIENT_ID"), os.environ.get("NAVER_CLIENT_SECRET")
-    url = "https://openapi.naver.com" + path + ("?" + urllib.parse.urlencode(params) if params else "")
-    req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None,
-                                 headers={"X-Naver-Client-Id": cid, "X-Naver-Client-Secret": sec, "Content-Type": "application/json"})
+# 네이버 API HUB (2026.7.31부터 개발자센터 신규 발급 중단·쇼핑 검색 API 종료 → API HUB 의 쇼핑 인사이트로 대체)
+HUB = "https://naverapihub.apigw.ntruss.com"
+# 판매 카테고리 번호(화면 CATS) → 네이버 쇼핑 대분류 코드
+SHOP_CAT = {0: "50000008", 1: "50000000", 2: "50000004", 3: "50000008", 4: "50000008"}
+SEED_SHOP = {"캠핑 의자": "50000007", "캠핑 테이블": "50000007", "타프 스크린": "50000007", "등산 스틱": "50000007",
+             "요가매트": "50000007", "폼롤러": "50000007", "밴드 운동기구": "50000007", "방수 가방": "50000001",
+             "크로스백 여성": "50000001", "여행용 파우치": "50000001", "모자 버킷햇": "50000001", "양말 세트": "50000000",
+             "슬리퍼 실내화": "50000001", "우산 장우산": "50000001", "자전거 거치대": "50000007", "자전거 가방": "50000007"}
+
+
+def hub(path, body):
+    req = urllib.request.Request(HUB + path, data=json.dumps(body).encode(), method="POST", headers={
+        "X-NCP-APIGW-API-KEY-ID": os.environ.get("NAVER_CLIENT_ID", ""),
+        "X-NCP-APIGW-API-KEY": os.environ.get("NAVER_CLIENT_SECRET", ""),
+        "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=20) as r:
         return json.loads(r.read())
 
 
+def _growth(ys):
+    if len(ys) < 8:
+        return None
+    recent, before = sum(ys[-4:]) / 4, sum(ys[:-4]) / max(1, len(ys) - 4)
+    return round(recent / before, 2) if before else None
+
+
 def sourcing(prev):
+    """쇼핑 인사이트(네이버 쇼핑 클릭 추이) + 검색어 트렌드로 요즘 뜨는 소싱 검색어를 고름. 판매가는 링크로 직접 확인."""
     if not (os.environ.get("NAVER_CLIENT_ID") and os.environ.get("NAVER_CLIENT_SECRET")):
         return prev.get("sourcing"), "네이버 API 키 없음"
-    out = []
-    for ko, zh, cat in SEEDS:
-        try:
-            r = naver("/v1/search/shop.json", {"query": ko, "display": 40, "sort": "sim"})
-            prices = [int(i["lprice"]) for i in r.get("items", []) if str(i.get("lprice", "")).isdigit() and int(i["lprice"]) > 0]
-            overseas = sum(1 for i in r.get("items", []) if re.search(r"해외|구매대행|직구", clean(i.get("title", "")) + i.get("mallName", "")))
-            if not prices:
-                continue
-            out.append({"ko": ko, "zh": zh, "cat": cat, "total": int(r.get("total", 0)), "median": int(statistics.median(prices)),
-                        "low": min(prices), "overseas": overseas,
-                        "s1688": "https://s.1688.com/selloffer/offer_search.htm?keywords=" + urllib.parse.quote(zh.encode("gbk")),
-                        "taobao": "https://s.taobao.com/search?q=" + urllib.parse.quote(zh)})
-            time.sleep(0.12)
-        except Exception as e:  # noqa: BLE001
-            errors.append(f"쇼핑검색 {ko}: {e}")
-    # 데이터랩: 최근 4주 평균 ÷ 그 전 8주 평균 (5개씩)
-    end = datetime.now(KST).date()
+    end = datetime.now(KST).date() - timedelta(days=1)
     start = end - timedelta(weeks=12)
-    for i in range(0, len(out), 5):
-        grp = out[i:i + 5]
+    out = {ko: {"ko": ko, "zh": zh, "cat": cat,
+                "s1688": "https://s.1688.com/selloffer/offer_search.htm?keywords=" + urllib.parse.quote(zh.encode("gbk")),
+                "taobao": "https://s.taobao.com/search?q=" + urllib.parse.quote(zh)} for ko, zh, cat in SEEDS}
+    groups: dict[str, list[str]] = {}
+    for ko, _, cat in SEEDS:
+        groups.setdefault(SEED_SHOP.get(ko, SHOP_CAT.get(cat, "50000008")), []).append(ko)
+    for code, kws in groups.items():
+        for i in range(0, len(kws), 5):
+            grp = kws[i:i + 5]
+            try:
+                r = hub("/shopping/v1/category/keywords", {"startDate": start.isoformat(), "endDate": end.isoformat(), "timeUnit": "week",
+                                                          "category": code, "keyword": [{"name": k, "param": [k]} for k in grp]})
+                for res in r.get("results", []):
+                    ys = [d["ratio"] for d in res.get("data", [])]
+                    if res.get("title") in out:
+                        out[res["title"]]["click"] = _growth(ys)
+                time.sleep(0.2)
+            except Exception as e:  # noqa: BLE001
+                errors.append(f"쇼핑인사이트 {code}: {str(e)[:80]}")
+    kws = list(out)
+    for i in range(0, len(kws), 5):
+        grp = kws[i:i + 5]
         try:
-            r = naver("/v1/datalab/search", body={"startDate": start.isoformat(), "endDate": end.isoformat(), "timeUnit": "week",
-                                                 "keywordGroups": [{"groupName": x["ko"], "keywords": [x["ko"]]} for x in grp]})
+            r = hub("/search-trend/v1/search", {"startDate": start.isoformat(), "endDate": end.isoformat(), "timeUnit": "week",
+                                                "keywordGroups": [{"groupName": k, "keywords": [k]} for k in grp]})
             for res in r.get("results", []):
-                ys = [d["ratio"] for d in res.get("data", [])]
-                x = next((g for g in grp if g["ko"] == res["title"]), None)
-                if x and len(ys) >= 8:
-                    recent, before = sum(ys[-4:]) / 4, sum(ys[:-4]) / max(1, len(ys) - 4)
-                    x["trend"] = round(recent / before, 2) if before else None
+                if res.get("title") in out:
+                    out[res["title"]]["trend"] = _growth([d["ratio"] for d in res.get("data", [])])
             time.sleep(0.2)
         except Exception as e:  # noqa: BLE001
-            errors.append(f"데이터랩: {e}")
-    for x in out:  # 점수: 판매가 1.5~6만원이 마진 내기 좋고, 뜨는 중이면 가산, 경쟁 상품이 많으면 감점
-        price_ok = 1.0 if 15000 <= x["median"] <= 60000 else 0.6 if 9000 <= x["median"] <= 120000 else 0.3
-        x["score"] = round(price_ok * (x.get("trend") or 1) / max(1.0, len(str(x["total"])) - 3), 3)
-    out.sort(key=lambda x: -x["score"])
-    return {"updated": datetime.now(KST).isoformat(timespec="minutes"), "items": out}, None
+            errors.append(f"검색어트렌드: {str(e)[:80]}")
+    items = [x for x in out.values() if x.get("click") is not None or x.get("trend") is not None]
+    if not items:
+        return prev.get("sourcing"), "네이버 API 호출 실패 (키·구독 확인)"
+    for x in items:  # 쇼핑 클릭이 늘수록(=사려는 사람 증가) 높은 점수, 검색량 추세로 보정
+        x["score"] = round((x.get("click") or 1) * 0.7 + (x.get("trend") or 1) * 0.3, 3)
+    items.sort(key=lambda x: -x["score"])
+    return {"updated": datetime.now(KST).isoformat(timespec="minutes"), "items": items}, None
 
 
 def main():
