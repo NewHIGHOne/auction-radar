@@ -106,6 +106,7 @@ RENT = {
     "아파트": ("RTMSDataSvcAptRent/getRTMSDataSvcAptRent", "aptNm"),
     "연립다세대": ("RTMSDataSvcRHRent/getRTMSDataSvcRHRent", "mhouseNm"),
     "오피스텔": ("RTMSDataSvcOffiRent/getRTMSDataSvcOffiRent", "offiNm"),
+    "단독다가구": ("RTMSDataSvcSHRent/getRTMSDataSvcSHRent", None),  # 15126472 — 원룸 월세 시세용
 }
 
 
@@ -134,8 +135,8 @@ def fetch_rent(kind: str, lawd_cd: str, ymd: str) -> list[dict]:
         items = root.findall(".//item")
         for it in items:
             rows.append({
-                "kind": kind, "name": (it.findtext(name_f) or "").strip(), "dong": (it.findtext("umdNm") or "").strip(),
-                "area": to_float(it.findtext("excluUseAr")),
+                "kind": kind, "name": (it.findtext(name_f) or "").strip() if name_f else "", "dong": (it.findtext("umdNm") or "").strip(),
+                "area": to_float(it.findtext("excluUseAr") or it.findtext("totalFloorAr") or it.findtext("contractArea")),
                 "deposit": to_int(it.findtext("deposit")), "rent": to_int(it.findtext("monthlyRent")),
             })
         if page * 1000 >= to_int(root.findtext(".//totalCount")) or not items:
@@ -160,7 +161,8 @@ def attach_rents(complexes: list[dict], region: str, rows: list[dict]) -> None:
     dong_groups: dict[tuple, list[dict]] = {}
     for r in rows:
         if r["area"]:
-            dong_groups.setdefault((r["kind"], region, r["dong"], area_band(r["area"])), []).append(r)
+            band = "원룸" if r["kind"] == "단독다가구" and r["area"] <= 33 else area_band(r["area"])
+            dong_groups.setdefault((r["kind"], region, r["dong"], band), []).append(r)
     for key, rs in dong_groups.items():
         RENT_DONG["|".join(key)] = _rent_stat(rs)
     groups: dict[tuple, dict[str, list[dict]]] = {}
@@ -469,6 +471,8 @@ def katec_to_wgs84(x, y):
 
 
 def classify(scls: str, usg: str) -> str:
+    if "다가구" in (usg or ""):  # 원룸건물 — 법원 분류가 토지·단독으로 섞여 와서 용도로 먼저 구분
+        return "다가구"
     s = (scls or "").strip()
     if s in SCLS_TYPE:
         return SCLS_TYPE[s]
@@ -517,12 +521,14 @@ def build_auction_item(r: dict, region: str) -> dict:
     # "인수되는 권리 없음"처럼 부정 문장은 위험 신호에서 뺌
     clauses = [c for c in re.split(r"[,.\n/;]", note) if not re.search(r"없음|없다|없는|해당\s*없", c)]
     risks = [(n, w) for n, words, w in RISK_WORDS if any(x in c for c in clauses for x in words)]
+    if "다가구" in (r.get("dspslUsgNm") or ""):
+        risks.append(("원룸건물: 임차인 여러 명 — 대항력·보증금 인수 꼭 확인", 15))
     fails = to_int(r.get("yuchalCnt"))
     rate = (minimum / appraisal) if appraisal else 1
     item_type = classify(r.get("sclsUtilCd", ""), r.get("dspslUsgNm", ""))
     # 주거용이 감정가 절반 밑으로 떨어졌으면 대항력 있는 임차인 보증금 인수인 경우가 많음
     # (예: 2025타경42505 안성 동광아파트 — 비고는 비었지만 임차인 보증금 1.8억 인수)
-    if item_type in ("아파트", "연립", "다세대", "오피스텔", "단독") and rate < 0.5:
+    if item_type in ("아파트", "연립", "다세대", "오피스텔", "단독", "다가구") and rate < 0.5:
         risks.append(("최저가 50% 미만 — 임차인 보증금 인수 의심", 35))
     if fails >= 5:  # 유찰이 너무 많으면 비고에 안 나온 인수 권리·하자가 있는 경우가 많음
         risks.append(("유찰 과다 (숨은 하자 의심)", 25))
@@ -555,9 +561,14 @@ def match_market(item: dict, complexes: list[dict]) -> None:
     """시세 추정 순서: ① 같은 동·비슷한 이름 단지 ② 같은 지번 건물 ③ (빌라·오피스텔) 같은 동 평당가 중간값."""
     kind_map = {"아파트": "아파트", "연립": "연립다세대", "다세대": "연립다세대", "오피스텔": "오피스텔"}
     kind = kind_map.get(item["type"])
-    for k in ("market", "marketFrom", "profit", "roi", "roe", "jeonse", "wolDep", "wolRent", "rentFrom", "marketApprox"):
+    for k in ("market", "marketFrom", "profit", "roi", "roe", "jeonse", "wolDep", "wolRent", "rentFrom", "marketApprox", "roomDep", "roomRent", "roomFrom"):
         item.pop(k, None)
     item["market"] = None
+    if item["type"] == "다가구":
+        rd = RENT_DONG.get("|".join(("단독다가구", item["region"], item["dong"], "원룸")))
+        if rd and rd["wn"] >= 2:
+            item.update({"roomDep": rd["wolDep"], "roomRent": rd["wolRent"], "roomFrom": f"{item['dong']} 원룸 월세 {rd['wn']}건 중간값"})
+        return
     if not kind or not item["minPrice"]:
         return
     same = [c for c in complexes if c["type"] == kind and c["region"] == item["region"] and c["dong"] == item["dong"]]
@@ -753,7 +764,7 @@ def main() -> int:
         # 경매 목록은 이전 것을 쓰되, 새로 받은 시세·전월세로 다시 맞춰 봄 (빌라 시세 등이 새로 생긴 경우)
         old = load_json(DATA_DIR / "auction.json", {})
         for it in old.get("items", []):
-            if it.get("type") == "기타":
+            if it.get("type") == "기타" or "다가구" in it.get("usage", ""):
                 it["type"] = classify("", it.get("usage", ""))
             match_market(it, complexes)
         if old.get("items"):
