@@ -713,6 +713,8 @@ def main() -> int:
         # 경매 목록은 이전 것을 쓰되, 새로 받은 시세·전월세로 다시 맞춰 봄 (빌라 시세 등이 새로 생긴 경우)
         old = load_json(DATA_DIR / "auction.json", {})
         for it in old.get("items", []):
+            if it.get("type") == "기타":
+                it["type"] = classify("", it.get("usage", ""))
             match_market(it, complexes)
         if old.get("items"):
             save_json("auction.json", old)
