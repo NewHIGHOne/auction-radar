@@ -710,7 +710,13 @@ def main() -> int:
     elif not (DATA_DIR / "auction.json").exists():
         save_json("auction.json", {"updated": today().isoformat(), "items": [], "error": True})
     else:
-        print("법원경매: 이번에는 새 데이터를 못 받아 이전 데이터를 유지합니다.")
+        # 경매 목록은 이전 것을 쓰되, 새로 받은 시세·전월세로 다시 맞춰 봄 (빌라 시세 등이 새로 생긴 경우)
+        old = load_json(DATA_DIR / "auction.json", {})
+        for it in old.get("items", []):
+            match_market(it, complexes)
+        if old.get("items"):
+            save_json("auction.json", old)
+        print("법원경매: 이번에는 새 데이터를 못 받아 이전 목록에 새 시세만 다시 붙였습니다.")
 
     onbid = fetch_onbid("0001", True) + fetch_onbid("0002", False) + fetch_onbid("0003", False)
     save_json("onbid.json", {"updated": today().isoformat(), "items": onbid})
