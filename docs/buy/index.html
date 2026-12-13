@@ -46,7 +46,7 @@
   .guide { line-height:1.75; font-size:14px; }
   .guide h3 { margin:14px 0 4px; } .guide h3:first-child { margin-top:0; }
   .empty { padding:24px 8px; text-align:center; color:var(--sub); font-size:13px; }
-  @media (max-width:420px) { nav button { font-size:12px; } }
+  @media (max-width:420px) { nav button { font-size:11px; padding:9px 0; } nav { gap:4px; padding:8px 10px; } }
 </style>
 </head>
 <body>
@@ -61,6 +61,7 @@
 <nav>
   <button data-tab="calc" class="on">마진 계산</button>
   <button data-tab="list">상품 후보</button>
+  <button data-tab="desc">설명 만들기</button>
   <button data-tab="check">판매 가능?</button>
   <button data-tab="news">정책 뉴스</button>
   <button data-tab="guide">보는 법</button>
@@ -97,6 +98,11 @@
 
   <section id="v-list" hidden>
     <div class="box">
+      <h3>자동 추천 소싱 후보 <span class="muted" id="srcUpdated"></span></h3>
+      <div id="srcList"></div>
+      <div class="note">네이버 쇼핑의 같은 검색어 상품 40개 가격 중간값(=국내에서 팔리는 값)과 경쟁 상품 수, 네이버 검색량 추세(최근 4주 ÷ 이전 8주)로 점수를 매겼습니다. 판매가 1.5~6만원대가 마진 내기 좋습니다. KC·식약처 대상 품목(전기·어린이·식기·식품)은 처음부터 뺐습니다. [1688]을 눌러 비슷한 상품을 찾고 위안 가격을 [마진 계산]에 넣으세요.</div>
+    </div>
+    <div class="box">
       <h3>저장한 상품 후보</h3>
       <div id="list"></div>
       <button class="btn sub" onclick="copyList()">목록 복사 (Claude에게 붙여넣기)</button>
@@ -104,6 +110,26 @@
     </div>
   </section>
 
+  <section id="v-desc" hidden>
+    <div class="box">
+      <h3>상품 상세 설명 만들기</h3>
+      <div class="grid2">
+        <div style="grid-column:1/-1"><label>상품명 (브랜드·캐릭터 이름 넣지 마세요)</label><input id="dName" placeholder="예: 접이식 대용량 수납박스 3단"></div>
+        <div style="grid-column:1/-1"><label>특징 (쉼표로 구분, 3~5개)</label><input id="dFeat" placeholder="예: 접으면 5cm, 바퀴 달림, 뚜껑 양쪽 열림, 쌓기 가능"></div>
+        <div><label>소재</label><input id="dMat" placeholder="예: PP 플라스틱"></div>
+        <div><label>크기·용량</label><input id="dSize" placeholder="예: 50×35×30cm, 45L"></div>
+        <div><label>색상·옵션</label><input id="dOpt" placeholder="예: 화이트, 그레이"></div>
+        <div><label>배송 기간</label><input id="dShip" value="7~14일 (해외 배송)"></div>
+        <div style="grid-column:1/-1"><label>안전관리대상 생활용품인가요? (세이프티코리아 확인)</label>
+          <select id="dKc"><option value="1">예 — 구매대행 고지 문구 넣기</option><option value="0">아니오 / 모름</option></select></div>
+      </div>
+      <button class="btn" onclick="makeDesc()">설명 만들기</button>
+      <button class="btn sub" onclick="askClaude()">Claude에게 맡기기 (문구 복사)</button>
+      <textarea id="dOut" rows="16" style="width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#11141a;color:var(--text);font-size:14px;line-height:1.6"></textarea>
+      <button class="btn sub" onclick="copyDesc()">설명 복사</button>
+      <div class="note">[설명 만들기]는 이 휴대폰에서 바로 기본 틀을 만듭니다. 더 잘 팔리는 문구(제목 키워드·상세페이지 구성·FAQ)가 필요하면 [Claude에게 맡기기]를 눌러 Claude 채팅에 붙여넣으세요. 중국 판매자 사진은 저작권 문제가 생길 수 있으니 직접 찍거나 판매자 허락을 받은 사진만 쓰세요.</div>
+    </div>
+  </section>
   <section id="v-check" hidden>
     <div class="box">
       <h3>이 카테고리 팔아도 되나요?</h3>
@@ -230,11 +256,54 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   scrollTo(0, 0);
 });
 
+// ---------- 자동 추천 소싱 후보 ----------
+function renderSourcing(d) {
+  const src = d.sourcing;
+  if (!src || !src.items?.length) {
+    $('#srcList').innerHTML = `<div class="empty">${d.sourcingNote === '네이버 API 키 없음' ? '네이버 API 키를 등록하면 하루 2번 자동으로 채워집니다. (Claude 채팅의 안내 참고)' : '첫 자동 업데이트 후 표시됩니다.'}</div>`;
+    return;
+  }
+  $('#srcUpdated').textContent = '· ' + src.updated.slice(5, 16).replace('T', ' ');
+  $('#srcList').innerHTML = `<table><tr><th>검색어</th><th>국내 판매가</th><th>경쟁·추세</th></tr>${src.items.slice(0, 40).map((x, i) => {
+    const c = CATS[x.cat] || CATS[0], tr = x.trend == null ? '-' : x.trend >= 1.15 ? `<b class="gd">▲${Math.round((x.trend - 1) * 100)}%</b>` : x.trend <= 0.85 ? `<b class="bd">▼${Math.round((1 - x.trend) * 100)}%</b>` : '보합';
+    return `<tr><td><b>${esc(x.ko)}</b> <span class="tag ${ST[c[1]][1]}">${ST[c[1]][0]}</span><div class="muted">${esc(x.zh)}</div>
+      <div class="lnk" style="margin-top:6px"><a target="_blank" href="${esc(x.s1688)}">1688</a><a target="_blank" href="${esc(x.taobao)}">타오바오</a><a target="_blank" href="https://search.shopping.naver.com/search/all?query=${encodeURIComponent(x.ko)}">네이버</a><a href="#" onclick="srcToCalc(${i});return false">마진 계산</a></div></td>
+      <td>중간 <b>${won(x.median)}</b><div class="muted">최저 ${won(x.low)}</div></td>
+      <td>${x.total.toLocaleString('ko-KR')}개<div class="muted">구매대행 ${x.overseas}/40 · ${tr}</div></td></tr>`;
+  }).join('')}</table>`;
+  window.srcToCalc = i => {
+    const x = src.items[i]; $('#cat').value = x.cat; $('#price').value = Math.round(x.median * 0.95 / 100) * 100;
+    $('#dName').value = x.ko; document.querySelector('[data-tab=calc]').click(); calc();
+    alert(`판매가에 네이버 중간값보다 5% 낮은 ${won(x.median * 0.95)}을 넣었습니다. 1688에서 찾은 위안 가격을 넣으면 순이익이 나옵니다.`);
+  };
+}
+// ---------- 상세 설명 ----------
+window.makeDesc = () => {
+  const n = $('#dName').value.trim() || '상품', feats = $('#dFeat').value.split(',').map(x => x.trim()).filter(Boolean);
+  const kc = $('#dKc').value === '1';
+  $('#dOut').value = [
+    `■ ${n}`, '',
+    feats.length ? '【이런 점이 좋아요】\n' + feats.map((f, i) => `${i + 1}. ${f}`).join('\n') : '',
+    '', '【상품 정보】',
+    $('#dMat').value && `· 소재: ${$('#dMat').value}`, $('#dSize').value && `· 크기·용량: ${$('#dSize').value}`, $('#dOpt').value && `· 색상·옵션: ${$('#dOpt').value}`,
+    '· 측정 방법에 따라 1~3cm 오차가 있을 수 있습니다.', '· 모니터 설정에 따라 실제 색상과 다를 수 있습니다.',
+    '', '【배송 안내】', `· 해외 구매대행 상품으로, 주문 후 ${$('#dShip').value} 걸립니다.`, '· 통관을 위해 개인통관고유부호가 필요합니다.',
+    '· 현지 사정·통관 지연으로 배송이 늦어질 수 있습니다.',
+    '', '【교환·반품 안내】', '· 해외 배송 상품 특성상 단순 변심 반품 시 왕복 국제배송비가 발생합니다.', '· 상품 불량·오배송은 사진과 함께 문의 주시면 무료로 처리해 드립니다.',
+    kc ? '\n【필수 고지】\n이 제품은 구매대행을 통하여 유통되는 제품임\n이 제품은 「전기용품 및 생활용품 안전관리법」에 따른 안전관리대상 제품임' : '',
+  ].filter(x => x !== false && x !== undefined).join('\n').replace(/\n{3,}/g, '\n\n');
+};
+window.askClaude = () => {
+  const t = `스마트스토어 구매대행 상품 상세페이지 써줘.\n상품: ${$('#dName').value}\n특징: ${$('#dFeat').value}\n소재: ${$('#dMat').value}\n크기: ${$('#dSize').value}\n옵션: ${$('#dOpt').value}\n배송: ${$('#dShip').value}\n안전관리대상: ${$('#dKc').value === '1' ? '예' : '모름'}\n\n원하는 것: 검색 잘 되는 상품명 3개(50자 이내, 브랜드명 없이), 상세페이지 문구(첫 화면 한 줄 + 장점 5개 + 사용 장면 + 상품 정보 + FAQ 5개 + 배송·반품·필수 고지), 태그 10개.`;
+  (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => alert('복사했습니다. Claude 채팅에 붙여넣으세요.')).catch(() => prompt('아래 내용을 복사하세요', t));
+};
+window.copyDesc = () => { const t = $('#dOut').value; (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => alert('복사했습니다.')).catch(() => prompt('복사하세요', t)); };
+
 renderList(); calc();
 fetch('../data/buy.json?t=' + Date.now()).then(r => r.json()).then(d => {
   D = d;
   $('#updated').textContent = `1위안=${d.cny}원 · 1달러=${d.usd}원 · 업데이트 ${d.updated.slice(5, 16).replace('T', ' ')}`;
-  $('#cny').value = d.cny; calc();
+  $('#cny').value = d.cny; calc(); renderSourcing(d);
   $('#news').innerHTML = (d.news || []).map(x => `<a target="_blank" href="${esc(x.url)}"><b>${esc(x.t)}</b><span class="muted">${esc(x.ts.slice(0, 16).replace('T', ' '))} · ${esc(x.d)} · ${esc(x.q)}</span></a>`).join('')
     || '<div class="empty">첫 자동 업데이트 후 구매대행·플랫폼 정책 뉴스가 여기 모입니다.</div>';
 }).catch(() => { $('#updated').textContent = '환율은 기본값(1위안=205원)으로 계산 중'; $('#news').innerHTML = '<div class="empty">첫 자동 업데이트 후 표시됩니다.</div>'; });
