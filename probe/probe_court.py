@@ -24,8 +24,9 @@ for sgg, page, extra in (("220", 1, {}), ("220", 2, {}), ("590", 1, {"mulStatcd"
     rows = d.get("dlt_srchResult") or []
     out[f"{sgg}_{page}"] = {
         "pageInfo": d.get("dma_pageInfo"),
-        "stat": dict(collections.Counter((r.get("mulStatcd"), r.get("maeAmt") not in ("0", "", None)) for r in rows)),
+        "stat": dict(collections.Counter(f"{r.get('mulStatcd')}|{r.get('maeAmt') not in ('0', '', None)}" for r in rows)),
         "rows": [{k: r.get(k) for k in ("srnSaNo", "maemulSer", "mulStatcd", "jinstatCd", "maeAmt", "gamevalAmt", "minmaePrice", "yuchalCnt", "maeGiil", "maegyuljGiil", "dspslUsgNm", "sclsUtilCd", "buldNm", "hjguDong", "stopsaGbncd", "remaeordDay")} for r in rows],
         "allkeys": sorted({k for r in rows for k in r}),
     }
 Path("probe/result2.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
+# retry
