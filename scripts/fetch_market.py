@@ -386,6 +386,91 @@ def stocks():
     return {"source": " · ".join(sorted(srcs)) or "-", "items": items}
 
 
+# ───────────── 알림 (골든존 등 새 신호 → 휴대폰 푸시) ─────────────
+
+ALERT_SIGS = CFG.get("alertSignals", ["전략 조합", "골든존"])
+ALERT_COOL_H = CFG.get("alertCooldownHours", 24)
+TF_NAME = {"1d": "일봉", "4h": "4시간봉"}
+
+
+def fmt_price(v, krw):
+    if v is None:
+        return "-"
+    if krw:
+        return f"{round(v):,}원"
+    d = 1 if v >= 1000 else 2 if v >= 100 else 3 if v >= 1 else 5 if v >= 0.01 else 8
+    return f"${v:,.{d}f}"
+
+
+def find_alerts(data, old):
+    """이번에 새로 뜬 알림 신호만 고름. 같은 종목·봉·신호는 쿨다운 시간 안에 다시 안 보냄."""
+    now = datetime.now(KST)
+    log = {k: v for k, v in (old.get("alertLog") or {}).items()
+           if now - datetime.fromisoformat(v) < timedelta(hours=ALERT_COOL_H)}
+    prev = {}
+    for kind in ("coins", "stocks"):
+        for it in (old.get(kind) or {}).get("items", []):
+            for tf, a in it.get("tf", {}).items():
+                prev[f"{kind}|{it['sym']}|{tf}"] = set(a.get("signals", []))
+    out = []
+    for kind in ("coins", "stocks"):
+        krw = kind == "stocks"
+        for it in data[kind].get("items", []):
+            for tf, a in it.get("tf", {}).items():
+                base = f"{kind}|{it['sym']}|{tf}"
+                was = prev.get(base, set())
+                new = [s for s in ALERT_SIGS if s in a["signals"] and s not in was and f"{base}|{s}" not in log]
+                if not new:
+                    continue
+                # 전략 조합이 뜨면 골든존은 같이 묶어서 한 번만
+                top = new[0]
+                for s in new:
+                    log[f"{base}|{s}"] = now.isoformat(timespec="minutes")
+                out.append({
+                    "t": now.strftime("%m-%d %H:%M"), "kind": kind, "sym": it["sym"], "name": it["name"],
+                    "tf": tf, "sig": top, "price": a["price"],
+                    "text": f"{'🟣' if top == '전략 조합' else '🟡'} {it['name']} {TF_NAME.get(tf, tf)} {top}\n"
+                            f"가격 {fmt_price(a['price'], krw)} · RSI {a['rsi']:.0f} · {a['fib']['zone']}\n"
+                            f"신호: {', '.join(a['signals'])}",
+                })
+    data["alertLog"] = log
+    hist = out + (old.get("alerts") or [])
+    data["alerts"] = hist[:40]
+    return out
+
+
+def push(alerts):
+    if not alerts:
+        print("새 알림 없음")
+        return
+    topic = os.environ.get("NTFY_TOPIC", "").strip() or CFG.get("ntfyTopic", "")
+    tg_tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    tg_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    page = "https://newhighone.github.io/auction-radar/market/"
+    # 한 번에 너무 많으면 묶어서 보냄
+    chunks = [alerts[i:i + 5] for i in range(0, min(len(alerts), 20), 5)]
+    for ch in chunks:
+        title = f"시장 레이더 · {ch[0]['name']} {ch[0]['sig']}" + (f" 외 {len(ch) - 1}건" if len(ch) > 1 else "")
+        body = "\n\n".join(a["text"] for a in ch)
+        if topic:
+            try:
+                msg = {"topic": topic, "title": title, "message": body, "click": page,
+                       "priority": 4 if any(a["sig"] == "전략 조합" for a in ch) else 3,
+                       "tags": ["chart_with_upwards_trend"]}
+                req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(msg).encode("utf-8"), method="POST",
+                                             headers={"Content-Type": "application/json"})
+                urllib.request.urlopen(req, timeout=15).read()
+            except Exception as e:  # noqa: BLE001
+                print("ntfy 실패:", e)
+        if tg_tok and tg_chat:
+            try:
+                q = urllib.parse.urlencode({"chat_id": tg_chat, "text": title + "\n\n" + body + "\n\n" + page}).encode()
+                urllib.request.urlopen(f"https://api.telegram.org/bot{tg_tok}/sendMessage", data=q, timeout=15).read()
+            except Exception as e:  # noqa: BLE001
+                print("텔레그램 실패:", e)
+    print(f"알림 {len(alerts)}건 보냄")
+
+
 def main():
     old = {}
     if OUT.exists():
@@ -393,7 +478,8 @@ def main():
             old = json.loads(OUT.read_text(encoding="utf-8"))
         except Exception:  # noqa: BLE001
             old = {}
-    data = {"updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M")}
+    data = {"updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
+            "ntfyTopic": CFG.get("ntfyTopic", ""), "alertSignals": ALERT_SIGS}
     for key, fn in (("coins", coins), ("stocks", stocks)):
         try:
             res = fn()
@@ -402,10 +488,16 @@ def main():
         except Exception as e:  # noqa: BLE001
             print(key, "전체 실패:", e)
             data[key] = old.get(key, {"source": "-", "items": []})
+    try:
+        alerts = find_alerts(data, old)
+    except Exception as e:  # noqa: BLE001
+        print("알림 계산 실패:", e)
+        alerts = []
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if not data["coins"]["items"] and not data["stocks"]["items"]:
         sys.exit("데이터를 하나도 받지 못했습니다")
+    push(alerts)
 
 
 if __name__ == "__main__":
