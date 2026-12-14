@@ -497,6 +497,8 @@ def main():
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if not data["coins"]["items"] and not data["stocks"]["items"]:
         sys.exit("데이터를 하나도 받지 못했습니다")
+    if os.environ.get("TEST_PUSH") == "1":
+        push([{"name": "테스트", "sig": "알림 연결 확인", "text": "✅ 시장 레이더 알림이 잘 연결됐습니다.\n골든존·전략 조합이 새로 뜨면 이렇게 옵니다."}])
     push(alerts)
 
 
