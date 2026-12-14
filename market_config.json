@@ -1,4 +1,7 @@
 {
+  "ntfyTopic": "radar-b4a2261c04a4",
+  "alertSignals": ["전략 조합", "골든존"],
+  "alertCooldownHours": 24,
   "coinTop": 30,
   "coinExclude": ["USDC", "FDUSD", "TUSD", "DAI", "USDE", "USD1", "PYUSD", "BGUSD", "EUR", "XAUT", "PAXG", "USDD", "RLUSD"],
   "coinAlways": ["BTC", "ETH", "SOL", "XRP"],
