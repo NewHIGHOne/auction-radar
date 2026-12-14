@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "13,43 * * * *"   # 30분마다 (코인 + 주식 + 골든존 알림) — 깃허브가 가끔 건너뜀
   workflow_dispatch:         # 액션 탭에서 수동 실행 버튼
+    inputs:
+      test_push:
+        description: "알림 테스트 메시지 보내기"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -25,6 +30,7 @@ jobs:
         env:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TEST_PUSH: ${{ inputs.test_push && '1' || '' }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python scripts/fetch_market.py
