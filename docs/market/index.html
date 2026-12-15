@@ -49,6 +49,7 @@
   th { color:var(--sub); font-weight:500; }
   tr.now td { color:#fff; font-weight:700; background:#1f2735; }
   .lnk { display:flex; gap:6px; margin-top:8px; }
+  .lnk a.go { background:#1d3a6b; color:#cfe0ff; }
   .lnk a { flex:1; text-align:center; text-decoration:none; padding:9px; border-radius:10px; background:#262a33; color:var(--text); font-size:13px; font-weight:600; }
   .note { font-size:12px; color:var(--sub); margin-top:14px; line-height:1.65; }
   .guide { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; line-height:1.7; font-size:14px; }
@@ -190,7 +191,7 @@ function card(it) {
     `<span class="tag">추세 ${esc(a.trend)}</span><span class="tag">${esc(a.fib.zone)}</span>`;
   const links = krw
     ? `<a href="https://finance.naver.com/item/main.naver?code=${esc(it.sym)}">네이버 증권</a><a href="https://dart.fss.or.kr/dsab007/main.do?textCrpNm=${encodeURIComponent(it.name)}">공시(DART)</a>`
-    : `<a href="https://www.bitget.com/spot/${esc(it.sym)}USDT">비트겟 현물</a><a href="https://www.bitget.com/futures/usdt/${esc(it.sym)}USDT">비트겟 선물</a>`;
+    : `<a class="go" target="_blank" rel="noopener" href="https://www.bitget.com/spot/${esc(it.sym)}USDT">비트겟 현물 ↗</a><a class="go" target="_blank" rel="noopener" href="https://www.bitget.com/futures/usdt/${esc(it.sym)}USDT">비트겟 선물 ↗</a>`;
   return `<div class="item">
     <div class="top">
       <div class="nm"><b>${esc(it.name)}</b><div class="muted">${krw ? esc(it.sym) : '거래대금 ' + money(it.qv)}</div></div>
@@ -204,6 +205,7 @@ function card(it) {
       <div class="st"><i>저항까지</i><span class="${a.frac.dRes < 0 ? 'upc' : ''}">${a.frac.dRes == null ? '-' : a.frac.dRes < 0 ? '돌파함' : pct(a.frac.dRes)}</span></div>
       <div class="st"><i>지지 위</i><span class="${a.frac.dSup < 0 ? 'dnc' : ''}">${a.frac.dSup == null ? '-' : pct(a.frac.dSup)}</span></div>
     </div>
+    <div class="lnk">${links}</div>
     <details><summary>자세히 (피보나치 · 프랙탈 · 등락률)</summary>
       <table>
         <tr><th>7봉 등락</th><td class="${cls(a.chg7)}">${pct(a.chg7)}</td><th>30봉 등락</th><td class="${cls(a.chg30)}">${pct(a.chg30)}</td></tr>
@@ -212,7 +214,6 @@ function card(it) {
       </table>
       ${fibTable(a, krw)}
       ${it.filings && it.filings.length ? '<table><tr><th>최근 공시 (30일)</th></tr>' + it.filings.map(f => `<tr><td><span class="muted">${esc(f.d.slice(4,6))}.${esc(f.d.slice(6))}</span> <a style="color:${f.bad ? '#ff8a8d' : f.hot ? '#7fb2ff' : 'var(--text)'}" href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${esc(f.no)}">${esc(f.nm)}</a></td></tr>`).join('') + '</table>' : ''}
-      <div class="lnk">${links}</div>
     </details>
   </div>`;
 }
