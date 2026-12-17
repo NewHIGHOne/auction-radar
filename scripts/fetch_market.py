@@ -148,8 +148,39 @@ def analyze(c):
     sig, score = [], 0
     if up_swing and 0.5 <= retr <= 0.618:
         sig.append("골든존"); score += 2
+
+    # ── 거래량 + 방향: 거래량이 터진 봉이 오르며 터졌나, 내리며 터졌나 ──
+    vdir = None
     if vmax and vmax >= 2:
-        sig.append("거래량 급증"); score += 2
+        k = -1 if (vratio or 0) >= 2 else -2  # 거래량이 터진 봉 (지금 봉 또는 직전 완성봉)
+        b, pc = c[k], closes[k - 1]
+        rng_b = (b["h"] - b["l"]) or 1e-12
+        upper = (b["h"] - max(b["o"], b["c"])) / rng_b  # 윗꼬리 비율
+        close_pos = (b["c"] - b["l"]) / rng_b            # 종가가 봉 안에서 어디쯤 (0=저가, 1=고가)
+        base_i = len(c) + k - 20
+        runup = (b["h"] / closes[base_i] - 1) if base_i >= 0 and closes[base_i] else 0
+        if runup >= 0.15 and (upper >= 0.5 or close_pos <= 0.35):
+            # 많이 오른 뒤 거래량은 터졌는데 못 올라가고 밀림 → 큰손이 넘기는 중일 수 있음
+            vdir = "분산 경고"; sig.append("분산 경고"); score -= 2
+        elif b["c"] > b["o"] and b["c"] >= pc:
+            vdir = "매수 폭발"; sig.append("매수 폭발"); score += 2
+        elif b["c"] < b["o"] and b["c"] < pc:
+            vdir = "투매"; sig.append("투매"); score -= 2
+        else:
+            vdir = "거래량 급증"; sig.append("거래량 급증"); score += 1
+
+    # ── 조용한 매집: 가격은 옆으로, 거래량만 꾸준히 늘어남 ──
+    accum = None
+    if len(c) >= 60:
+        p20 = closes[-21]
+        hi20, lo20 = max(highs[-20:]), min(lows[-20:])
+        flat = p20 and abs(price / p20 - 1) <= 0.05 and (hi20 - lo20) / price <= 0.15
+        v_now, v_before = sum(vols[-20:]) / 20, sum(vols[-60:-20]) / 40
+        v_a, v_b = sum(vols[-10:]) / 10, sum(vols[-20:-10]) / 10
+        if v_before:
+            accum = v_now / v_before
+        if flat and v_before and v_now >= 1.4 * v_before and v_a >= v_b and vdir not in ("투매", "분산 경고"):
+            sig.append("매집 의심"); score += 1
     if res and price > res and prev <= res:
         sig.append("프랙탈 돌파"); score += 2
     elif res and price > res:
@@ -162,8 +193,8 @@ def analyze(c):
         sig.append("과열"); score -= 1
     if trend == "상승":
         score += 1
-    # 골든존 + 거래량 + 지지 위 = 전략 조합 충족
-    if "골든존" in sig and "거래량 급증" in sig and (sup is None or price >= sup):
+    # 골든존 + 오르면서 터진 거래량 + 지지 위 = 전략 조합 충족
+    if "골든존" in sig and "매수 폭발" in sig and (sup is None or price >= sup):
         sig.insert(0, "전략 조합"); score += 2
 
     def chg(n):
@@ -173,7 +204,7 @@ def analyze(c):
         "price": price,
         "chg1": chg(1), "chg7": chg(7), "chg30": chg(30),
         "rsi": r14, "trend": trend,
-        "vol": vmax,
+        "vol": vmax, "vdir": vdir, "accum": accum,
         "fib": {"hi": hi, "lo": lo, "up": up_swing, "pos": retr, "zone": zone, "levels": levels},
         "frac": {
             "res": res, "sup": sup,
@@ -210,13 +241,57 @@ def bitget_candles(base, tf):
     return sorted(out, key=lambda x: x["t"])
 
 
-def bitget_funding():
+def bitget_futures():
+    """선물 펀딩비(%)와 미결제약정(OI, 선물에 걸린 코인 수량)."""
     try:
         d = get("https://api.bitget.com/api/v2/mix/market/tickers", {"productType": "USDT-FUTURES"})["data"]
-        return {x["symbol"][:-4]: float(x["fundingRate"]) * 100 for x in d if x.get("fundingRate") not in (None, "")}
     except Exception as e:  # noqa: BLE001
-        print("펀딩비 실패:", e)
-        return {}
+        print("선물 데이터 실패:", e)
+        return {}, {}
+    fund, oi = {}, {}
+    for x in d:
+        b = x.get("symbol", "")[:-4]
+        try:
+            if x.get("fundingRate") not in (None, ""):
+                fund[b] = float(x["fundingRate"]) * 100
+            if x.get("holdingAmount") not in (None, ""):
+                oi[b] = float(x["holdingAmount"])
+        except ValueError:
+            pass
+    return fund, oi
+
+
+FUND_HOT = 0.05    # % (8시간마다) 이 이상이면 롱 과열
+FUND_COLD = -0.03  # % 이 이하면 숏 과열
+OI_JUMP = 15       # % 24시간 미결제약정 증가
+
+
+def oi_change(hist, now_ms, hours):
+    """hist: [[ms, oi], ...] 에서 약 hours 시간 전 값 대비 변화율(%)."""
+    if not hist:
+        return None
+    target = now_ms - hours * 3600_000
+    past = [h for h in hist if h[0] <= target + 1800_000]
+    if not past:
+        return None
+    t0, v0 = past[-1]
+    age = now_ms - t0
+    if age < hours * 3600_000 * 0.6 or age > hours * 3600_000 * 1.25 + 3600_000 or not v0:
+        return None
+    return (hist[-1][1] / v0 - 1) * 100
+
+
+def futures_signals(row, oi_hist):
+    """펀딩비·미결제약정을 점수와 신호에 반영 (모든 봉에 같이)."""
+    f = row.get("funding")
+    o24 = row.get("oi24")
+    for a in row["tf"].values():
+        if f is not None and f >= FUND_HOT:
+            a["signals"].append("롱 과열"); a["score"] -= 1
+        elif f is not None and f <= FUND_COLD:
+            a["signals"].append("숏 과열"); a["score"] += 1
+        if o24 is not None and o24 >= OI_JUMP:
+            a["signals"].append("미결제 급증")
 
 
 BINANCE = "https://data-api.binance.vision/api/v3"
@@ -232,7 +307,7 @@ def binance_candles(base, tf):
     return [{"t": int(r[0]), "o": float(r[1]), "h": float(r[2]), "l": float(r[3]), "c": float(r[4]), "v": float(r[7])} for r in d]
 
 
-def coins():
+def coins(old=None):
     src = "비트겟"
     try:
         uni = bitget_universe()
@@ -253,10 +328,19 @@ def coins():
             break
         if b not in pick:
             pick.append(b)
-    fund = bitget_funding() if src == "비트겟" else {}
+    fund, oi = bitget_futures() if src == "비트겟" else ({}, {})
+    now_ms = int(time.time() * 1000)
+    oi_hist = {k: [h for h in v if now_ms - h[0] <= 30 * 3600_000]
+               for k, v in ((old or {}).get("oiHist") or {}).items()}
+    for b, v in oi.items():
+        if b in pick:
+            oi_hist.setdefault(b, []).append([now_ms, v])
+    oi_hist = {k: v for k, v in oi_hist.items() if k in pick}
     items = []
     for b in pick:
-        row = {"sym": b, "name": b, "qv": vol.get(b), "funding": fund.get(b), "tf": {}}
+        hist = oi_hist.get(b, [])
+        row = {"sym": b, "name": b, "qv": vol.get(b), "funding": fund.get(b), "tf": {},
+               "oi": oi.get(b), "oi4": oi_change(hist, now_ms, 4), "oi24": oi_change(hist, now_ms, 24)}
         for tf in ("1d", "4h"):
             try:
                 a = analyze(candles(b, tf))
@@ -266,9 +350,10 @@ def coins():
                 print(b, tf, "실패:", e)
             time.sleep(0.12)
         if row["tf"]:
+            futures_signals(row, oi_hist)
             items.append(row)
     print(f"코인 {len(items)}개 ({src})")
-    return {"source": src, "items": items}
+    return {"source": src, "items": items, "oiHist": oi_hist}
 
 
 # ───────────── 주식 ─────────────
@@ -360,6 +445,82 @@ def dart_filings(items):
     print("공시 붙임:", sum(1 for it in items if it.get("filings")))
 
 
+# ───────────── 투자자별 매매동향 (외국인·기관 순매수, 네이버 증권) ─────────────
+
+def _num(x):
+    x = str(x or "").replace(",", "").replace("+", "").strip()
+    try:
+        return float(x)
+    except ValueError:
+        return None
+
+
+def naver_flows_api(code):
+    d = get(f"https://m.stock.naver.com/api/stock/{code}/trend", {"pageSize": 10})
+    rows = d if isinstance(d, list) else d.get("trendList") or d.get("result") or []
+    out = []
+    for x in rows:
+        fr, ins = _num(x.get("foreignerPureBuyQuant")), _num(x.get("organPureBuyQuant"))
+        if fr is None or ins is None:
+            continue
+        out.append({"d": str(x.get("bizdate", "")), "frgn": fr, "inst": ins, "c": _num(x.get("closePrice"))})
+    return out
+
+
+def naver_flows_html(code):
+    body = get("https://finance.naver.com/item/frgn.naver", {"code": code}, raw=True)
+    txt = body.decode("euc-kr", "ignore")
+    out = []
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", txt, re.S):
+        dm = re.search(r"(\d{4})\.(\d{2})\.(\d{2})", tr)
+        if not dm:
+            continue
+        cells = [re.sub(r"<[^>]+>|&nbsp;|\s", "", td) for td in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
+        nums = [_num(re.sub(r"[^0-9.+\-,]", "", x)) for x in cells[1:]]
+        nums = [n for n in nums if n is not None]
+        # 종가, 전일비, 등락률, 거래량, 기관, 외국인, 보유주수, 보유율
+        if len(nums) >= 6:
+            out.append({"d": "".join(dm.groups()), "c": nums[0], "inst": nums[4], "frgn": nums[5]})
+    return out
+
+
+def investor_flows(items):
+    ok = 0
+    for it in items:
+        rows = None
+        for fn in (naver_flows_api, naver_flows_html):
+            try:
+                rows = fn(it["sym"])
+                if rows:
+                    break
+            except Exception as e:  # noqa: BLE001
+                print(it["name"], fn.__name__, "실패:", e)
+        if not rows:
+            continue
+        uniq = {}
+        for r in rows:
+            uniq.setdefault(r["d"], r)
+        rows = sorted(uniq.values(), key=lambda r: r["d"], reverse=True)[:5]  # 최근 5거래일
+        px = it["tf"]["1d"]["price"]
+        fr = sum(r["frgn"] * (r["c"] or px) for r in rows) / 1e8  # 억원(대략)
+        ins = sum(r["inst"] * (r["c"] or px) for r in rows) / 1e8
+        streak = 0
+        for r in rows:
+            if r["frgn"] > 0:
+                streak += 1
+            else:
+                break
+        it["flow"] = {"frgn5": fr, "inst5": ins, "frgnStreak": streak, "days": len(rows)}
+        a = it["tf"]["1d"]
+        if fr > 0 and ins > 0:
+            a["signals"].append("외인·기관 매수"); a["score"] += 1
+        elif fr < 0 and ins < 0:
+            a["signals"].append("외인·기관 매도"); a["score"] -= 1
+        ok += 1
+        time.sleep(0.15)
+    print("매매동향 붙임:", ok)
+
+
 def stocks():
     items, srcs = [], set()
     for s in CFG["stocks"]:
@@ -382,6 +543,10 @@ def stocks():
             items.append({"sym": short, "code": code, "name": s["name"], "tf": {"1d": a}})
         time.sleep(0.2)
     dart_filings(items)
+    try:
+        investor_flows(items)
+    except Exception as e:  # noqa: BLE001
+        print("매매동향 전체 실패:", e)
     print(f"주식 {len(items)}개 ({', '.join(sorted(srcs))})")
     return {"source": " · ".join(sorted(srcs)) or "-", "items": items}
 
@@ -480,7 +645,7 @@ def main():
             old = {}
     data = {"updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
             "ntfyTopic": CFG.get("ntfyTopic", ""), "alertSignals": ALERT_SIGS}
-    for key, fn in (("coins", coins), ("stocks", stocks)):
+    for key, fn in (("coins", lambda: coins(old)), ("stocks", stocks)):
         try:
             res = fn()
             # 이번에 통째로 실패하면 지난 데이터 유지
@@ -488,6 +653,7 @@ def main():
         except Exception as e:  # noqa: BLE001
             print(key, "전체 실패:", e)
             data[key] = old.get(key, {"source": "-", "items": []})
+    data["oiHist"] = data["coins"].pop("oiHist", None) or old.get("oiHist") or {}
     try:
         alerts = find_alerts(data, old)
     except Exception as e:  # noqa: BLE001

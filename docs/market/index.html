@@ -114,12 +114,19 @@
     <h3>관심도 점수</h3>
     아래 신호를 더하고 뺀 점수입니다. 높을수록 지금 볼 만한 자리라는 뜻이지, 오른다는 뜻은 아닙니다.
     <h3>신호 설명</h3>
-    <b>전략 조합</b> — 골든존 + 거래량 급증 + 지지선 위, 세 가지가 동시에 맞을 때 (+2)<br>
+    <b>전략 조합</b> — 골든존 + 매수 폭발 + 지지선 위, 세 가지가 동시에 맞을 때 (+2)<br>
     <b>골든존</b> — 최근 90봉 상승(저점→고점) 후 되돌림이 피보나치 0.5~0.618 구간 (+2)<br>
-    <b>거래량 급증</b> — 최근 봉 거래량이 직전 20봉 평균의 2배 이상 (+2)<br>
+    <b>매수 폭발</b> — 거래량이 직전 20봉 평균의 2배 이상 터지면서 가격도 오름(양봉 + 전날보다 높게 마감) (+2)<br>
+    <b>투매</b> — 거래량이 2배 이상 터지면서 가격이 내림. 큰손이 던지는 중일 수 있음 (−2)<br>
+    <b>분산 경고</b> — 최근 20봉 동안 15% 넘게 오른 뒤 거래량은 터졌는데, 윗꼬리가 길거나 종가가 아래쪽에서 끝남. 큰손이 개인에게 넘기는 신호일 수 있음 (−2)<br>
+    <b>거래량 급증</b> — 거래량은 2배 이상인데 방향이 애매함 (+1)<br>
+    <b>매집 의심</b> — 최근 20봉 가격은 ±5% 안에서 옆으로 가는데, 거래량 평균이 그 전 40봉보다 1.4배 넘게 늘고 계속 늘어나는 중. 조용히 사 모으는 경우가 많음 (+1)<br>
     <b>프랙탈 돌파</b> — 마지막 프랙탈 고점(저항)을 이번 봉에 처음 넘음 (+2) · <b>저항 위</b> 이미 넘어 있음 (+1)<br>
     <b>과매도</b> — RSI(상대강도지수) 30 이하 (+1) · <b>과열</b> RSI 75 이상 (−1)<br>
     <b>지지 이탈</b> — 마지막 프랙탈 저점(지지) 아래로 내려감 (−2)<br>
+    <b>외인·기관 매수</b> (주식) — 최근 5거래일 외국인과 기관이 둘 다 순매수 (+1) · <b>외인·기관 매도</b> 둘 다 순매도 (−1)<br>
+    <b>롱 과열</b> (코인) — 펀딩비 +0.05% 이상, 매수 쪽에 돈이 너무 몰려 반대로 확 빠질 위험 (−1) · <b>숏 과열</b> 펀딩비 −0.03% 이하, 숏이 몰려 급반등(숏 스퀴즈) 가능성 (+1)<br>
+    <b>미결제 급증</b> (코인) — 선물에 걸린 돈(미결제약정, OI)이 24시간 새 15% 넘게 늘어남. 큰 움직임이 곧 나올 수 있다는 경보 (점수 없음)<br>
     <b>주요 공시</b> — 최근 7일 안에 자사주·공급계약·잠정실적 같은 공시 (+1) · <b>악재성 공시</b> 유상증자·전환사채·소송 등 (−1)<br>
     추세가 <b>상승</b>(가격 > 20일 평균 > 60일 평균)이면 +1
     <h3>프랙탈(Fractal, 꺾이는 점)</h3>
@@ -128,6 +135,9 @@
     최근 90봉의 최고가·최저가 사이에서 지금 가격이 어디쯤인지 보여줍니다. 각 항목의 '자세히'를 누르면 0.236~0.786 가격표가 나오고, 지금 가격이 들어간 칸이 강조됩니다.
     <h3>펀딩비(Funding rate, 선물 수수료)</h3>
     비트겟 선물 기준입니다. +가 크면 롱(매수) 쪽이 몰려 과열, −가 크면 숏(매도) 쪽이 몰린 상태입니다.
+    <h3>큰손 흐름 (자세히 칸)</h3>
+    주식은 네이버 증권의 <b>투자자별 매매동향</b>으로 외국인·기관이 최근 5일 동안 산 금액(대략, 억원)과 외국인 연속 순매수 일수를 보여줍니다. 코인은 <b>미결제약정(OI)</b> 24시간 변화를 보여줍니다. OI는 업데이트를 하루쯤 쌓아야 계산되므로 처음엔 '-'로 나옵니다.<br>
+    거래량 칸의 ▲는 오르면서 터진 거래량, ▼는 내리면서 터진 거래량입니다. '거래량 추세'는 최근 20봉 평균 거래량이 그 전 40봉의 몇 배인지입니다.
     <h3>업데이트</h3>
     신호(점수·골든존 등)는 깃허브(GitHub)가 30분마다 새로 계산합니다. 다만 깃허브가 바쁠 때는 예약 실행을 건너뛰기도 해서 1시간 넘게 늦을 수 있습니다. 위쪽 "○분 전"이 노란색이면 오래된 것입니다.
     <h3>실시간 차트와 가격이 다른 이유</h3>
@@ -143,8 +153,10 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let D = null, tab = 'coins', sig = '';
-const SIGS = ['전략 조합','골든존','거래량 급증','프랙탈 돌파','과매도','지지 이탈','주요 공시','악재성 공시'];
-const TAGC = {'전략 조합':'p','골든존':'y','거래량 급증':'b','프랙탈 돌파':'g','저항 위':'g','과매도':'b','지지 이탈':'r','과열':'r','주요 공시':'b','악재성 공시':'r'};
+const SIGS_ALL = ['전략 조합','골든존','매수 폭발','매집 의심','프랙탈 돌파','과매도','투매','분산 경고','지지 이탈'];
+const SIGS_TAB = {coins: ['숏 과열','롱 과열','미결제 급증'], stocks: ['외인·기관 매수','외인·기관 매도','주요 공시','악재성 공시']};
+const TAGC = {'전략 조합':'p','골든존':'y','거래량 급증':'b','매수 폭발':'g','매집 의심':'b','투매':'r','분산 경고':'r','프랙탈 돌파':'g','저항 위':'g','과매도':'b','지지 이탈':'r','과열':'r','주요 공시':'b','악재성 공시':'r','외인·기관 매수':'g','외인·기관 매도':'r','롱 과열':'r','숏 과열':'b','미결제 급증':'y'};
+const eok = v => v == null ? '-' : (v > 0 ? '+' : '') + Math.round(v).toLocaleString('ko-KR') + '억';
 
 function fmtP(v, krw) {
   if (v == null) return '-';
@@ -200,17 +212,19 @@ function card(it) {
     </div>
     <div>${tags}</div>
     <div class="stats">
-      <div class="st"><i>거래량</i><span class="${a.vol >= 2 ? 'upc' : ''}">${a.vol == null ? '-' : a.vol.toFixed(1) + '배'}</span></div>
+      <div class="st"><i>거래량</i><span class="${a.vol >= 2 ? (a.vdir === '투매' || a.vdir === '분산 경고' ? 'dnc' : 'upc') : ''}">${a.vol == null ? '-' : a.vol.toFixed(1) + '배' + (a.vol >= 2 ? (a.vdir === '매수 폭발' ? '▲' : a.vdir === '투매' || a.vdir === '분산 경고' ? '▼' : '') : '')}</span></div>
       <div class="st"><i>RSI</i><span class="${a.rsi <= 30 ? 'dnc' : a.rsi >= 75 ? 'upc' : ''}">${a.rsi == null ? '-' : a.rsi.toFixed(0)}</span></div>
       <div class="st"><i>저항까지</i><span class="${a.frac.dRes < 0 ? 'upc' : ''}">${a.frac.dRes == null ? '-' : a.frac.dRes < 0 ? '돌파함' : pct(a.frac.dRes)}</span></div>
       <div class="st"><i>지지 위</i><span class="${a.frac.dSup < 0 ? 'dnc' : ''}">${a.frac.dSup == null ? '-' : pct(a.frac.dSup)}</span></div>
     </div>
     <div class="lnk">${links}</div>
-    <details><summary>자세히 (피보나치 · 프랙탈 · 등락률)</summary>
+    <details><summary>자세히 (피보나치 · 프랙탈 · 큰손 흐름)</summary>
       <table>
         <tr><th>7봉 등락</th><td class="${cls(a.chg7)}">${pct(a.chg7)}</td><th>30봉 등락</th><td class="${cls(a.chg30)}">${pct(a.chg30)}</td></tr>
         <tr><th>프랙탈 저항</th><td>${fmtP(a.frac.res, krw)}</td><th>프랙탈 지지</th><td>${fmtP(a.frac.sup, krw)}</td></tr>
-        ${krw ? '' : `<tr><th>펀딩비</th><td class="${cls(it.funding)}">${it.funding == null ? '-' : pct(it.funding, 4)}</td><th>점수</th><td>${a.score}</td></tr>`}
+        <tr><th>거래량 추세</th><td>${a.accum == null ? '-' : a.accum.toFixed(2) + '배'}</td><th>점수</th><td>${a.score}</td></tr>
+        ${krw ? '' : `<tr><th>펀딩비</th><td class="${cls(it.funding)}">${it.funding == null ? '-' : pct(it.funding, 4)}</td><th>미결제 24시간</th><td class="${cls(it.oi24)}">${pct(it.oi24)}</td></tr>`}
+        ${krw && it.flow ? `<tr><th>외국인 ${it.flow.days}일</th><td class="${cls(it.flow.frgn5)}">${eok(it.flow.frgn5)}</td><th>기관 ${it.flow.days}일</th><td class="${cls(it.flow.inst5)}">${eok(it.flow.inst5)}</td></tr><tr><th>외국인 연속 순매수</th><td colspan="3">${it.flow.frgnStreak}일</td></tr>` : ''}
       </table>
       ${fibTable(a, krw)}
       ${it.filings && it.filings.length ? '<table><tr><th>최근 공시 (30일)</th></tr>' + it.filings.map(f => `<tr><td><span class="muted">${esc(f.d.slice(4,6))}.${esc(f.d.slice(6))}</span> <a style="color:${f.bad ? '#ff8a8d' : f.hot ? '#7fb2ff' : 'var(--text)'}" href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${esc(f.no)}">${esc(f.nm)}</a></td></tr>`).join('') + '</table>' : ''}
@@ -277,7 +291,7 @@ function render() {
   if (guide) return;
   $('#tf').hidden = tab === 'stocks';
   if (tab === 'stocks') $('#tf').value = '1d';
-  $('#chips').innerHTML = ['', ...SIGS].map(s => `<button class="chip ${s === sig ? 'on' : ''}" data-s="${esc(s)}">${s || '전체'}</button>`).join('');
+  $('#chips').innerHTML = ['', ...SIGS_ALL, ...(SIGS_TAB[tab] || [])].map(s => `<button class="chip ${s === sig ? 'on' : ''}" data-s="${esc(s)}">${s || '전체'}</button>`).join('');
   if (!D) return;
   const box = D[tab] || {items: []};
   const tf = $('#tf').value, q = $('#q').value.trim().toLowerCase();
