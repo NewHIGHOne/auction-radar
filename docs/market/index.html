@@ -295,13 +295,20 @@ function renderAlerts() {
   renderBT();
 }
 function renderBT() {
-  const b = D.backtest, box = $('#btBox'); if (!box) return;
-  if (!b || !b.items) { box.textContent = '자료 없음'; return; }
-  const row = (k, x) => `<tr><td>${esc(k)}</td><td>${x.n ?? '-'}</td><td>${x.w7}% / ${x.m7 > 0 ? '+' : ''}${x.m7}%</td><td>${x.w30}% / ${x.m30 > 0 ? '+' : ''}${x.m30}%</td></tr>`;
-  box.innerHTML = esc(b.note) + '<table><tr><th>신호</th><th>건수</th><th>7일 승률/수익</th><th>30일 승률/수익</th></tr>' + row('아무 날 (기준)', b.base) +
-    Object.entries(b.items).map(([k, x]) => row(k, x)).join('') + '</table>' +
-    Object.entries(b.items).filter(([, x]) => x.down).map(([k, x]) => `<div>${esc(k)}: ${esc(x.down)}</div>`).join('') +
-    '<div>기준보다 승률·수익이 높아야 의미 있는 신호입니다. 과거 결과가 앞으로를 보장하지 않으며, 지금 살아남은 코인만 검증해 결과가 좋게 나왔을 수 있습니다. 주식은 아직 검증 전입니다.</div>';
+  const B = D.backtest, box = $('#btBox'); if (!box) return;
+  const sets = B && (B.coins1d || B.items ? [['코인 일봉', B.coins1d || B], ['코인 4시간봉', B.coins4h], ['주식 일봉', B.stocks1d]] : []);
+  const ok = (sets || []).filter(([, b]) => b && b.items);
+  if (!ok.length) { box.textContent = '자료 없음'; return; }
+  const pm = v => (v > 0 ? '+' : '') + v + '%';
+  box.innerHTML = (B.updated ? `<div>매주 자동 갱신 · 마지막 ${esc(B.updated)}</div>` : '') + ok.map(([name, b]) => {
+    const c = b.cols || ['7일', '30일'];
+    const row = (k, x) => `<tr><td>${esc(k)}</td><td>${x.n ?? '-'}</td><td>${x.w7}% / ${pm(x.m7)}</td><td>${x.w30}% / ${pm(x.m30)}</td></tr>`;
+    return `<h3 style="font-size:14px;margin:10px 0 4px">${name}</h3><div>${esc(b.note || '')}</div>` +
+      `<table><tr><th>신호</th><th>건수</th><th>${c[0]} 승률/수익</th><th>${c[1]} 승률/수익</th></tr>` + row('아무 때나 (기준)', b.base) +
+      Object.entries(b.items).map(([k, x]) => row(k, x)).join('') + '</table>' +
+      Object.entries(b.items).filter(([, x]) => x.down || x.split).map(([k, x]) => `<div>${esc(k)}: ${esc([x.split, x.down].filter(Boolean).join(' · '))}</div>`).join('');
+  }).join('') +
+    '<div>기준보다 승률·수익이 높아야 의미 있는 신호입니다. 과거 결과가 앞으로를 보장하지 않으며, 지금 살아남은 종목만 검증해 결과가 좋게 나왔을 수 있습니다.</div>';
 }
 
 function render() {

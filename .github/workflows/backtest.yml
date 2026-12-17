@@ -1,0 +1,39 @@
+name: 시장 레이더 백테스트 (매주)
+
+on:
+  schedule:
+    - cron: "37 18 * * 6"   # 매주 일요일 새벽 3시 37분 (한국 시간)
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/backtest_market.py"
+      - "scripts/fetch_market.py"
+      - ".github/workflows/backtest.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-backtest
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 백테스트 (수정안에서는 결과만 출력)
+        run: python scripts/backtest_market.py ${{ github.event_name == 'pull_request' && '--dry' || '' }}
+      - name: 결과 저장
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "auction-radar-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/data/backtest.json
+          git diff --cached --quiet && exit 0
+          git commit -m "백테스트 $(TZ=Asia/Seoul date '+%F')"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done

@@ -582,7 +582,16 @@ def stocks():
 
 ALERT_SIGS = CFG.get("alertSignals", ["전략 조합", "골든존", "과매도"])
 ALERT_1D_ONLY = set(CFG.get("alert1dOnly", ["과매도"]))  # 4시간봉에서는 효과가 없던 신호
-BT = (CFG.get("backtest") or {}).get("items", {})
+def load_backtest():
+    """매주 자동 백테스트 결과(docs/data/backtest.json)가 있으면 그걸, 없으면 설정값을 씀."""
+    f = ROOT / "docs" / "data" / "backtest.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {"coins1d": CFG.get("backtest") or {}}
+
+
+BACKTEST = load_backtest()
 REGIME_OFF = {"전략 조합", "골든존"}  # BTC 하락장에서는 코인 알림을 보내지 않음
 ALERT_COOL_H = CFG.get("alertCooldownHours", 24)
 TF_NAME = {"1d": "일봉", "4h": "4시간봉"}
@@ -649,10 +658,13 @@ def stop_line(a, krw):
 
 
 def bt_line(sig, kind, tf):
-    b = BT.get(sig)
-    if not b or kind != "coins" or tf != "1d":
+    key = {("coins", "1d"): "coins1d", ("coins", "4h"): "coins4h", ("stocks", "1d"): "stocks1d"}.get((kind, tf))
+    tb = BACKTEST.get(key) or {}
+    b = (tb.get("items") or {}).get(sig)
+    if not b:
         return ""
-    return f"\n과거 검증(코인 일봉): 7일 승률 {b['w7']}% · 중간 수익 {b['m7']:+}%"
+    cols = tb.get("cols") or ["7일", "30일"]
+    return f"\n과거 검증: {cols[0]} 승률 {b['w7']}% · 중간 수익 {b['m7']:+}% (기준 {tb['base']['w7']}%)"
 
 
 TRACK_DAYS = 7
@@ -731,7 +743,7 @@ def main():
             old = {}
     data = {"updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
             "ntfyTopic": CFG.get("ntfyTopic", ""), "alertSignals": ALERT_SIGS,
-            "backtest": CFG.get("backtest")}
+            "backtest": BACKTEST}
     for key, fn in (("coins", lambda: coins(old)), ("stocks", stocks)):
         try:
             res = fn()
@@ -746,6 +758,10 @@ def main():
     except Exception as e:  # noqa: BLE001
         print("알림 계산 실패:", e)
         alerts = []
+        # 실패해도 쌓아 온 알림 기록은 지움 없이 넘김
+        for k in ("alertLog", "alerts", "alertTrack", "trackStats"):
+            if k in old and k not in data:
+                data[k] = old[k]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if not data["coins"]["items"] and not data["stocks"]["items"]:
