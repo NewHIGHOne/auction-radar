@@ -58,12 +58,23 @@
   table { width:100%; border-collapse:collapse; font-size:13px; }
   td, th { padding:7px 4px; border-bottom:1px solid var(--line); text-align:left; }
   th { color:var(--sub); font-weight:500; }
+  .place { margin:8px 0; padding:10px 12px; border-radius:10px; background:#1b2340; border:1px solid #33416b; }
+  .place .p1 { font-size:17px; font-weight:800; color:#fff; }
+  .place .p2 { font-size:13px; color:#c9d3ea; margin-top:2px; }
+  .place a { color:#7fb2ff; font-size:13px; }
+  .rights { margin:8px 0; padding:10px 12px; border-radius:10px; font-size:13px; line-height:1.6; }
+  .rights.clean { background:#12291b; border:1px solid #2c6b45; } .rights.check { background:#2d2611; border:1px solid #6b5a22; }
+  .rights.danger { background:#3a1d20; border:1px solid #7a3236; } .rights.none { background:#1a1d24; border:1px dashed #3a3f4b; }
+  .rights .rl { font-size:15px; font-weight:800; }
+  .shareTop { display:block; width:100%; margin:8px 0 0; padding:11px; border-radius:10px; border:0; background:#fee500; color:#191919; font-weight:800; font-size:14px; }
 </style>
 </head>
 <body>
 <header>
   <h1>경매 레이더 · 경기 남부 · 춘천 <a href="buy/" style="float:right;margin-left:6px;color:#9aa3b2;font-size:12px;font-weight:500;text-decoration:none;border:1px solid #2a2f3a;padding:5px 9px;border-radius:8px">구매대행 →</a><a href="cards/" style="float:right;margin-left:6px;color:#9aa3b2;font-size:12px;font-weight:500;text-decoration:none;border:1px solid #2a2f3a;padding:5px 9px;border-radius:8px">카드 →</a><a href="market/" style="float:right;color:#9aa3b2;font-size:12px;font-weight:500;text-decoration:none;border:1px solid #2a2f3a;padding:5px 9px;border-radius:8px">코인·주식 →</a></h1>
   <div class="updated" id="updated">데이터 불러오는 중…</div>
+  <button class="shareTop" onclick="shareRadar()">💬 아내(가족)에게 레이더 보내기 (카톡)</button>
+  <div id="caseOnly" class="muted" style="display:none;margin-top:6px"></div>
 </header>
 <nav>
   <button data-tab="auction" class="on">경매</button>
@@ -117,6 +128,7 @@
       <option value="inv">🔵 투자 (추천 + 토지·상가 등)</option>
       <option value="room">🟠 원룸건물 (다가구)</option>
       <option value="safe">위험 빼고 전부</option>
+      <option value="clean">✅ 권리 깨끗함만 (자동 권리분석)</option>
     </select>
   </div>
   <div class="muted" style="margin-bottom:6px"><span class="tag live">실거주 추천</span> 예상 낙찰가로 사도 일반 매매보다 10%↑ 쌈 · <span class="tag inv">투자 추천</span> 1년 안에 팔아도 세후 내 돈 대비 15%↑ · <span class="tag both">둘 다</span> · <span class="tag room">원룸건물</span> 월세 수익형 · <span class="tag red">위험</span> 인수 권리·지분 · <span class="tag gray">관망</span> 시세 수준 · <span class="tag live2">점선</span> 시세 자료 없음 (직접 확인)</div>
@@ -375,11 +387,47 @@ function classify(a) {
   a._m = model(a, expectBid(a));
   if (a.type === "다가구") return a._c = a.riskScore >= 50 ? ["원룸건물 · 위험", "red"] : ["원룸건물 · 수익형", "room"];
   if (a.riskScore >= 35) return a._c = ["위험", "red"];
+  if (a.rights?.verdict === "danger") return a._c = ["위험 (명세서 인수 권리)", "red"];
   if (a.risks.some(r => r.includes("지분"))) return a._c = ["지분 (전문가용)", "red"];
   if (!a.market) return a._c = a._m.resid ? ["실거주형 · 시세 확인", "live2"] : ["투자형 · 시세 확인", "inv2"];
   const live = a._m.resid && a._m.save >= 0.1, inv = a._m.roe >= 0.15, est = a.marketApprox ? " · 추정" : "";
   return a._c = live && inv ? ["실거주·투자 추천" + est, "both"] : live ? ["실거주 추천" + est, "live"] : inv ? ["투자 추천" + est, "inv"] : ["관망 (시세 수준)" + est, "gray"];
 }
+// ---------- 경매 장소 (대법원 각급법원 안내 주소) ----------
+const COURTS = {
+  "평택지원": { name: "수원지방법원 평택지원", addr: "경기도 평택시 평남로 1036 (동삭동)", tel: "031-650-3114" },
+  "수원지방법원": { name: "수원지방법원 (수원법원종합청사)", addr: "경기도 수원시 영통구 법조로 105 (하동)", tel: "031-639-1555" },
+  "춘천지방법원": { name: "춘천지방법원", addr: "강원특별자치도 춘천시 공지로 284 (효자동)", tel: "033-259-9114" },
+};
+const courtOf = (a) => COURTS[a.court] || { name: a.court, addr: "", tel: "" };
+const placeBox = (a) => {
+  const c = courtOf(a), r = a.rights || {};
+  const time = r.saleTime ? `${r.saleTime} 시작` : "보통 오전 10시 시작 (법원 공고로 확인)";
+  return `<div class="place"><div class="p1">📍 ${esc(c.name)} 경매법정</div>
+    <div class="p2">🗓 ${ymd(a.saleDate)} · ${esc(time)}${r.salePlace ? ` · ${esc(r.salePlace)}` : ""}</div>
+    ${c.addr ? `<div class="p2">${esc(c.addr)}${c.tel ? ` · ☎ ${esc(c.tel)}` : ""}</div>
+    <a target="_blank" href="https://map.naver.com/p/search/${encodeURIComponent(c.name)}">네이버 지도 길찾기 →</a>` : ""}</div>`;
+};
+const rightsBox = (a) => {
+  const r = a.rights;
+  if (!RESID.includes(a.type)) return "";
+  if (!r) return `<div class="rights none"><span class="rl">⏳ 자동 권리분석 대기</span><br><span class="muted">매일 자동 업데이트 때 매각물건명세서·현황조사서를 읽어 채웁니다.</span></div>`;
+  const li = (xs, c) => xs.map(x => `<div class="${c}">· ${esc(x)}</div>`).join("");
+  return `<div class="rights ${esc(r.verdict)}"><span class="rl">${esc(r.label)}</span>
+    ${li(r.bad || [], "bad")}${li(r.warn || [], "warn")}${li(r.reasons || [], "")}
+    <div>· 명도(집 비워받기): <b>${esc(r.evict)}</b></div>
+    <div class="muted">${r.demandEnd ? `배당요구종기 ${esc(r.demandEnd)} · ` : ""}${r.specDate ? `명세서 ${esc(r.specDate)} · ` : ""}${r.surveyDate ? `현황조사 ${esc(r.surveyDate)} · ` : ""}분석 ${esc(r.fetched || "")} · 참고용, 입찰 전 등기부 최신본 확인</div></div>`;
+};
+const shareText = (a) => `[경매] ${a.building || a.address}\n${a.court} ${a.case}\n최저가 ${won(a.minPrice)} (감정가 ${won(a.appraisal)}, 유찰 ${a.fails}회)\n매각기일 ${ymd(a.saleDate)} · ${courtOf(a).name}\n${a.rights ? a.rights.label + "\n" : ""}`;
+const linkFor = (a) => `${location.origin}${location.pathname}?case=${encodeURIComponent(a.case)}`;
+async function shareOut(title, text, url) {
+  try { if (navigator.share) { await navigator.share({ title, text, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(`${text}${url}`); alert("링크를 복사했습니다. 카톡 대화창에 붙여넣기 하세요."); }
+  catch (e) { prompt("아래 링크를 길게 눌러 복사하세요", url); }
+}
+window.shareRadar = () => shareOut("경매 레이더", "경매 레이더 (평택·오산·안성·화성·춘천 경매 물건, 매일 자동 업데이트)\n", `${location.origin}${location.pathname}`);
+window.shareCase = (k) => { const a = auctions.find(x => x.case + x.itemNo === k); if (a) shareOut("경매 물건", shareText(a), linkFor(a)); };
+const CASE_ONLY = new URLSearchParams(location.search).get("case") || "";
 const CLS_COLOR = { room: "#f59e0b", live: "#2fb36d", inv: "#3d8bfd", both: "#a855f7", red: "#e5484d", gray: "#6b7280", live2: "#3f6b50", inv2: "#3c5378" };
 const priceOk = (a) => {
   const v = (document.getElementById("aPrice") || {}).value; if (!v || !a._m) return true;
@@ -581,7 +629,9 @@ function auctionPopup(a) {
   return `<b>${esc(a.building || a.type)}</b> <span style="color:#888">${esc(a.type)}</span><br>
     사건번호 <b>${esc(a.court)} ${esc(a.case)}</b><br>
     감정가 ${won(a.appraisal)} → 최저가 <b>${won(a.minPrice)}</b> (${pct(a.rate)}, 유찰 ${a.fails}회)<br>
-    매각기일 ${ymd(a.saleDate)}<br>
+    <b style="font-size:15px">📍 ${esc(courtOf(a).name)} 경매법정</b><br>
+    매각기일 <b>${ymd(a.saleDate)}</b>${a.rights?.saleTime ? " " + esc(a.rights.saleTime) : ""}<br>
+    ${a.rights ? `<b>${esc(a.rights.label)}</b><br>` : ""}
     <b style="color:${CLS_COLOR[a._c[1]]}">■ ${esc(a._c[0])}</b>${a.market ? ` · 시세 ${won(a.market)}` : ""}<br>
     ${realLine(a).replace(/class="muted"/g, 'style="color:#888"')}
     리스크 ${a.riskScore}% (${rl})${a.riskScore >= 35 ? " <b style='color:#e5484d'>⚠ 인수 권리 의심</b>" : ""}${a.approx ? "<br><span style='color:#888'>위치 근사</span>" : ""}<br>
@@ -687,7 +737,8 @@ function renderAuctions() {
   const region = $("aRegion").value, type = $("aType").value, maxRisk = +$("aRisk").value, sort = $("aSort").value;
   const use = $("aUse").value;
   const list = auctions.filter(a => priceOk(a) && (!region || a.region === region) && (type ? a.type === type : !HIDE.includes(a.type)) && a.riskScore <= maxRisk &&
-    (!use || (use === "safe" ? a._c[1] !== "red" : use === "room" ? a.type === "다가구" : use === "pick" ? ["live", "inv", "both"].includes(a._c[1]) : [use, use + "2", "both"].includes(a._c[1]))));
+    (!CASE_ONLY || a.case === CASE_ONLY) &&
+    (!use || (use === "clean" ? a.rights?.verdict === "clean" : use === "safe" ? a._c[1] !== "red" : use === "room" ? a.type === "다가구" : use === "pick" ? ["live", "inv", "both"].includes(a._c[1]) : [use, use + "2", "both"].includes(a._c[1]))));
   const key = { roi: a => -(a.riskScore >= 35 ? -9 : (isFinite(a._m?.roe) ? a._m.roe : -9)), rate: a => a.rate || 9, date: a => a.saleDate || "9", risk: a => a.riskScore, cash: a => a._m?.cash ?? 1e9 };
   list.sort((a, b) => key[sort](a) < key[sort](b) ? -1 : key[sort](a) > key[sort](b) ? 1 : 0);
   $("aCount").textContent = `${list.length}건`;
@@ -700,7 +751,8 @@ function renderAuctions() {
       <span class="muted">${esc(a.region)} ${esc(a.dong)}${a.area ? " · " + a.area + "㎡" : ""}</span><br>
       사건번호 <b style="color:#c4a5ff">${esc(a.court)} ${esc(a.case)}</b>${a.itemNo && a.itemNo !== "1" ? ` <span class="muted">(물건 ${esc(a.itemNo)})</span>` : ""}<br>
       감정가 ${won(a.appraisal)} → 최저가 <b>${won(a.minPrice)}</b> <span class="muted">(${pct(a.rate)}, 유찰 ${a.fails}회)</span><br>
-      매각기일 <b>${ymd(a.saleDate)}</b><br>
+      ${placeBox(a)}
+      ${rightsBox(a)}
       ${a.riskScore >= 35 ? `<span class="tag red">⚠ 수익률 믿지 마세요: 인수 권리(임차인 보증금 등) 때문에 싸진 물건일 가능성 큼</span><br>` : ""}
       ${a.market ? `시세 <b>${won(a.market)}</b> <span class="muted">(${esc(a.marketFrom)})</span><br>` : `<span class="muted">같은 단지 실거래가 없어 시세 자동 계산 안 됨</span><br>`}
       ${realLine(a)}
@@ -711,6 +763,7 @@ function renderAuctions() {
         <button class="act sub" onclick="toMap('${k}')">지도</button>
         <button class="act sub" onclick="mockBid('${k}')">🎯 모의입찰</button>
       </div>
+      <div class="btns"><button class="act" style="background:#fee500;color:#191919" onclick="shareCase('${k}')">💬 이 물건 카톡으로 보내기</button></div>
       <div class="btns"><button class="act sub" onclick="askPickle('${k}')">📞 AI 비서에게 전화 확인 맡기기 (문구 복사)</button></div>
       <div class="btns">
         <button class="act sub" onclick="openWithCase('${esc(a.case)}', 'https://www.courtauction.go.kr')">법원경매 (명세서)</button>
@@ -1096,16 +1149,22 @@ function initLayerChips() {
   const types = ["경매 물건", "공매", "원룸·원룸건물", ...new Set(complexes.map(c => c.type))];
   chips($("layerChips"), types, layers, v => { layers = v; renderMap(); }, true);
 }
-Promise.all(["trades", "auction", "onbid", "sold"].map(n =>
+Promise.all(["trades", "auction", "onbid", "sold", "rights"].map(n =>
   fetch(`data/${n}.json?` + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)))
-.then(([t, a, o, sd]) => {
+.then(([t, a, o, sd, rt]) => {
   complexes = t?.complexes || []; dongs = t?.dongs || []; RENTDONGS = t?.rentDongs || {}; DAGAGU = t?.dagaguDongs || {}; auctions = a?.items || []; ENDED = a?.ended || []; onbids = o?.items || [];
   SOLD = sd?.items || []; buildSoldStats(); renderSold(sd);
   complexes.forEach((c, i) => { c.type = c.type || "아파트"; c._i = i; });
   // 법원 용도가 "연립주택,다세대,빌라"처럼 여러 개면 '기타'로 들어오던 것 보정
   auctions.forEach(a => { if (/다가구/.test(a.usage || "")) a.type = "다가구"; });
   auctions.forEach(a => { if (a.type === "기타" && /다세대|연립|빌라/.test(a.usage || "") && !/근린|상가|공장|토지/.test(a.usage || "")) a.type = "다세대"; });
+  const RT = rt?.items || {};
+  auctions.forEach(x => { x.rights = RT[`${x.court}|${x.case}|${x.itemNo || "1"}`] || null; });
   auctions.forEach(classify);
+  if (CASE_ONLY) {
+    const box = $("caseOnly"); box.style.display = "block";
+    box.innerHTML = `공유받은 물건 <b>${esc(CASE_ONLY)}</b>만 보는 중 · <a href="${location.pathname}" style="color:#7fb2ff">전체 물건 보기</a>`;
+  }
   renderMock(); renderEnded();
   const missing = t?.status ? Object.entries(t.status).filter(([, s]) => s !== "ok").map(([k]) => k) : [];
   $("updated").innerHTML = t ? `업데이트 ${t.updated} · 경매 ${auctions.length}건 · 실거래 ${complexes.reduce((s, c) => s + c.count, 0).toLocaleString()}건` +
