@@ -61,6 +61,10 @@
   .place { margin:8px 0; padding:10px 12px; border-radius:10px; background:#1b2340; border:1px solid #33416b; }
   .place .p1 { font-size:17px; font-weight:800; color:#fff; }
   .place .p2 { font-size:13px; color:#c9d3ea; margin-top:2px; }
+  .place .pd { font-size:18px; font-weight:800; color:#ffd666; margin-top:4px; }
+  .place .pt { font-size:16px; font-weight:700; color:#fff; margin-top:2px; }
+  .place .pt b { color:#ff8a8d; }
+  .place .dd { font-size:12px; background:#ff8a8d; color:#1a1a1a; padding:2px 7px; border-radius:6px; margin-left:4px; vertical-align:middle; }
   .place a { color:#7fb2ff; font-size:13px; }
   .rights { margin:8px 0; padding:10px 12px; border-radius:10px; font-size:13px; line-height:1.6; }
   .rights.clean { background:#12291b; border:1px solid #2c6b45; } .rights.check { background:#2d2611; border:1px solid #6b5a22; }
@@ -395,18 +399,31 @@ function classify(a) {
 }
 // ---------- 경매 장소 (대법원 각급법원 안내 주소) ----------
 const COURTS = {
-  "평택지원": { name: "수원지방법원 평택지원", addr: "경기도 평택시 평남로 1036 (동삭동)", tel: "031-650-3114" },
-  "수원지방법원": { name: "수원지방법원 (수원법원종합청사)", addr: "경기도 수원시 영통구 법조로 105 (하동)", tel: "031-639-1555" },
-  "춘천지방법원": { name: "춘천지방법원", addr: "강원특별자치도 춘천시 공지로 284 (효자동)", tel: "033-259-9114" },
+  // 입찰 시간: 경매정보 업체 법원 안내(태인·옥션원·경매다) 기준 · 당일 사정으로 바뀔 수 있어 법정 안내를 따름
+  "평택지원": { name: "수원지방법원 평택지원", addr: "경기도 평택시 평남로 1036 (동삭동)", tel: "031-650-3114",
+    open: "10:00", close: "11:20", reveal: "11:35", room: "" },
+  "수원지방법원": { name: "수원지방법원 (수원법원종합청사)", addr: "경기도 수원시 영통구 법조로 105 (하동)", tel: "031-210-1483",
+    open: "10:00", close: "11:05", reveal: "11:10", room: "입찰법정 101호" },
+  "춘천지방법원": { name: "춘천지방법원", addr: "강원특별자치도 춘천시 공지로 284 (효자동)", tel: "033-259-9114",
+    open: "10:00", close: "11:20", reveal: "", room: "" },
 };
-const courtOf = (a) => COURTS[a.court] || { name: a.court, addr: "", tel: "" };
+const courtOf = (a) => COURTS[a.court] || { name: a.court, addr: "", tel: "", open: "10:00", close: "", reveal: "", room: "" };
+const WEEK = "일월화수목금토";
+const dday = (s) => { if (!s) return ""; const d = new Date(+s.slice(0,4), +s.slice(4,6) - 1, +s.slice(6,8)), t = new Date(); t.setHours(0,0,0,0);
+  const n = Math.round((d - t) / 864e5); return n === 0 ? "오늘" : n > 0 ? `D-${n}` : "지남"; };
+const dateKo = (s) => s ? `${+s.slice(4,6)}월 ${+s.slice(6,8)}일 (${WEEK[new Date(+s.slice(0,4), +s.slice(4,6) - 1, +s.slice(6,8)).getDay()]})` : "-";
 const placeBox = (a) => {
   const c = courtOf(a), r = a.rights || {};
-  const time = r.saleTime ? `${r.saleTime} 시작` : "보통 오전 10시 시작 (법원 공고로 확인)";
-  return `<div class="place"><div class="p1">📍 ${esc(c.name)} 경매법정</div>
-    <div class="p2">🗓 ${ymd(a.saleDate)} · ${esc(time)}${r.salePlace ? ` · ${esc(r.salePlace)}` : ""}</div>
+  const open = r.saleTime || c.open || "10:00";
+  const [h, m] = open.split(":").map(Number), arrive = `${String(h - (m >= 30 ? 0 : 1)).padStart(2, "0")}:${String((m + 30) % 60).padStart(2, "0")}`;
+  return `<div class="place"><div class="p1">📍 ${esc(c.name)} 경매법정${c.room ? ` · ${esc(c.room)}` : ""}</div>
+    <div class="pd">🗓 ${dateKo(a.saleDate)} <span class="dd">${dday(a.saleDate)}</span></div>
+    <div class="pt">⏰ 입찰 ${esc(open)} 시작 → <b>${esc(c.close || "?")} 마감</b></div>
+    <div class="p2">🚪 <b>${arrive}까지 도착</b> 권장 (입찰표 쓰고 보증금 수표 넣을 시간)${c.close ? ` · ${esc(c.close)} 지나면 절대 안 받아 줌` : ""}${c.reveal ? ` · 개찰 ${esc(c.reveal)}쯤` : ""}</div>
+    ${r.salePlace ? `<div class="p2">법원 공고 장소: ${esc(r.salePlace)}</div>` : ""}
     ${c.addr ? `<div class="p2">${esc(c.addr)}${c.tel ? ` · ☎ ${esc(c.tel)}` : ""}</div>
-    <a target="_blank" href="https://map.naver.com/p/search/${encodeURIComponent(c.name)}">네이버 지도 길찾기 →</a>` : ""}</div>`;
+    <a target="_blank" href="https://map.naver.com/p/search/${encodeURIComponent(c.name)}">네이버 지도 길찾기 →</a>` : ""}
+    <div class="p2" style="color:#8f9bb8;font-size:11px">입찰 시간은 법원 안내 기준이며 당일 법정 안내가 우선입니다</div></div>`;
 };
 const rightsBox = (a) => {
   const r = a.rights;
@@ -418,7 +435,7 @@ const rightsBox = (a) => {
     <div>· 명도(집 비워받기): <b>${esc(r.evict)}</b></div>
     <div class="muted">${r.demandEnd ? `배당요구종기 ${esc(r.demandEnd)} · ` : ""}${r.specDate ? `명세서 ${esc(r.specDate)} · ` : ""}${r.surveyDate ? `현황조사 ${esc(r.surveyDate)} · ` : ""}분석 ${esc(r.fetched || "")} · 참고용, 입찰 전 등기부 최신본 확인</div></div>`;
 };
-const shareText = (a) => `[경매] ${a.building || a.address}\n${a.court} ${a.case}\n최저가 ${won(a.minPrice)} (감정가 ${won(a.appraisal)}, 유찰 ${a.fails}회)\n매각기일 ${ymd(a.saleDate)} · ${courtOf(a).name}\n${a.rights ? a.rights.label + "\n" : ""}`;
+const shareText = (a) => `[경매] ${a.building || a.address}\n${a.court} ${a.case}\n최저가 ${won(a.minPrice)} (감정가 ${won(a.appraisal)}, 유찰 ${a.fails}회)\n매각기일 ${dateKo(a.saleDate)} ${courtOf(a).open || "10:00"} 시작 · ${courtOf(a).close || "?"} 마감\n장소 ${courtOf(a).name}${courtOf(a).room ? " " + courtOf(a).room : ""}\n${a.rights ? a.rights.label + "\n" : ""}`;
 const linkFor = (a) => `${location.origin}${location.pathname}?case=${encodeURIComponent(a.case)}`;
 async function shareOut(title, text, url) {
   try { if (navigator.share) { await navigator.share({ title, text, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
@@ -630,7 +647,7 @@ function auctionPopup(a) {
     사건번호 <b>${esc(a.court)} ${esc(a.case)}</b><br>
     감정가 ${won(a.appraisal)} → 최저가 <b>${won(a.minPrice)}</b> (${pct(a.rate)}, 유찰 ${a.fails}회)<br>
     <b style="font-size:15px">📍 ${esc(courtOf(a).name)} 경매법정</b><br>
-    매각기일 <b>${ymd(a.saleDate)}</b>${a.rights?.saleTime ? " " + esc(a.rights.saleTime) : ""}<br>
+    <b>${dateKo(a.saleDate)} ${esc(a.rights?.saleTime || courtOf(a).open || "10:00")} 시작 · ${esc(courtOf(a).close || "?")} 마감</b> <span style="color:#e5484d">${dday(a.saleDate)}</span><br>
     ${a.rights ? `<b>${esc(a.rights.label)}</b><br>` : ""}
     <b style="color:${CLS_COLOR[a._c[1]]}">■ ${esc(a._c[0])}</b>${a.market ? ` · 시세 ${won(a.market)}` : ""}<br>
     ${realLine(a).replace(/class="muted"/g, 'style="color:#888"')}
