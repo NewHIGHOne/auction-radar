@@ -24,6 +24,9 @@ from zoneinfo import ZoneInfo
 from http.cookiejar import CookieJar
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import court_rights  # noqa: E402  매각물건명세서·현황조사서 자동 권리판정
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "docs" / "data"
 CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
@@ -883,6 +886,116 @@ def collect_sold(old_items: list[dict], new_items: list[dict]) -> None:
     print(f"낙찰 사례 누적 {len(db['items'])}건 (확인 대기 {len(db['pending'])}건, 요청 {sess.calls if sess else 0}회)")
 
 
+# ================================================================ 2-2. 자동 권리분석 (매각물건명세서 요지 + 현황조사서)
+RIGHTS_TYPES = {"아파트": 0, "오피스텔": 1, "다세대": 1, "연립": 1, "다가구": 2, "단독": 3}
+RIGHTS_MAX_CALLS = CONFIG.get("rightsMaxCallsPerRun", 200)
+RIGHTS_REFRESH_DAYS = 20
+
+
+def _court_post(sess: "CourtSession", path: str, body: dict) -> dict:
+    sess.calls += 1
+    time.sleep(random.uniform(3, 5))
+    req = urllib.request.Request(f"{COURT_BASE}{path}", data=json.dumps(body).encode(), headers={
+        "User-Agent": BROWSER_UA, "Accept-Language": "ko-KR,ko;q=0.9",
+        "Content-Type": "application/json;charset=UTF-8", "Accept": "application/json, text/plain, */*",
+        "Referer": f"{COURT_BASE}/pgj/index.on", "Origin": COURT_BASE, "X-Requested-With": "XMLHttpRequest"})
+    with sess.opener.open(req, timeout=30) as r:
+        raw = r.read().decode("utf-8", "ignore")
+    try:
+        return json.loads(raw).get("data") or {}
+    except ValueError:
+        raise RuntimeError("법원경매 응답이 JSON 아님(차단 의심)")
+
+
+def _sale_slot(dma_result: dict, sale_date: str) -> dict:
+    """기일 목록에서 이번 매각기일의 시각·장소 글자를 찾아 둠 (필드 이름을 몰라 넓게 찾음)."""
+    out = {}
+    for r in dma_result.get("gdsDspslDxdyLst") or []:
+        if not isinstance(r, dict) or re.sub(r"\D", "", str(r.get("dxdyYmd") or ""))[:8] != sale_date:
+            continue
+        for k, v in r.items():
+            v = court_rights.clean(v)
+            if not v:
+                continue
+            if re.search(r"Hm$|Tm$|Hhmm|Time", k) and re.fullmatch(r"\d{3,4}", v.replace(":", "")):
+                t = v.replace(":", "").zfill(4)
+                out["time"] = f"{t[:2]}:{t[2:]}"
+            elif re.search(r"Plc|Place|Lctn", k) and len(v) < 60:
+                out["place"] = v
+    return out
+
+
+def collect_rights(items: list[dict]) -> None:
+    path = DATA_DIR / "rights.json"
+    db = load_json(path, {"items": {}})
+    store = db.get("items", {})
+    today_s = today().strftime("%Y%m%d")
+    stale = (today() - timedelta(days=RIGHTS_REFRESH_DAYS)).isoformat()
+    key = lambda it: f"{it.get('court')}|{it.get('case')}|{it.get('itemNo') or '1'}"
+    todo = []
+    for it in items:
+        if it.get("type") not in RIGHTS_TYPES or (it.get("saleDate") or "0") < today_s:
+            continue
+        old = store.get(key(it))
+        if old and old.get("fails") == it.get("fails") and (old.get("fetched") or "") >= stale and old.get("detailOk") and old.get("surveyOk"):
+            continue
+        todo.append(it)
+    todo.sort(key=lambda it: (RIGHTS_TYPES[it["type"]], it.get("saleDate") or "9"))
+    print(f"권리분석 대상 {len(todo)}건 (이미 분석 {len(store)}건)")
+    sess = None
+    done = 0
+    for it in todo:
+        if sess is None:
+            sess = CourtSession(); sess.warm()
+        if sess.calls + 2 > RIGHTS_MAX_CALLS:
+            break
+        court_cd = it.get("boCd")
+        if not court_cd:
+            continue
+        detail = survey = None
+        slot = {}
+        try:
+            d = _court_post(sess, "/pgj/pgj15B/selectAuctnCsSrchRslt.on", {"dma_srchGdsDtlSrch": {
+                "csNo": it["case"], "cortOfcCd": court_cd, "dspslGdsSeq": str(it.get("itemNo") or "1"), "pgmId": "PGJ151F01"}})
+            if d.get("ipcheck") is False:
+                raise RuntimeError("법원경매 접속 차단(ipcheck)")
+            res = d.get("dma_result")
+            if isinstance(res, dict):
+                detail = court_rights.parse_detail(res)
+                slot = _sale_slot(res, it.get("saleDate") or "")
+            # 현황조사서는 같은 세션에서 물건상세를 먼저 불러야 열림
+            sv = _court_post(sess, "/pgj/pgj15B/selectCurstExmndc.on", {"dma_srchCurstExmn": {
+                "cortOfcCd": court_cd, "csNo": it["case"], "auctnInfOriginDvsCd": "2"}})
+            survey = court_rights.parse_survey(sv)
+        except Exception as exc:  # noqa: BLE001
+            print(f"  {it['case']} 권리 조회 실패: {exc}")
+            if "차단" in str(exc):
+                break
+            if detail is None:
+                continue
+        rec = court_rights.judge(detail, survey)
+        rec.update({"case": it["case"], "court": it.get("court"), "itemNo": it.get("itemNo") or "1",
+                    "fails": it.get("fails"), "saleDate": it.get("saleDate"), "fetched": today().isoformat(),
+                    "detailOk": bool(detail and detail.get("hasKeys")), "surveyOk": bool(survey and survey.get("ok")),
+                    **({"saleTime": slot["time"]} if slot.get("time") else {}),
+                    **({"salePlace": slot["place"]} if slot.get("place") else {})})
+        store[key(it)] = rec
+        done += 1
+        print(f"  {it['case']} {it['type']}: {rec['label']}")
+    keep = {key(it) for it in items}
+    cut = (today() - timedelta(days=60)).isoformat()
+    store = {k: v for k, v in store.items() if k in keep or (v.get("fetched") or "") >= cut}
+    save_json("rights.json", {"updated": today().isoformat(), "items": store})
+    print(f"권리분석: 이번에 {done}건 · 누적 {len(store)}건 (요청 {sess.calls if sess else 0}회)")
+
+
+def _safe_rights(items: list[dict]) -> None:
+    try:
+        collect_rights(items)
+    except Exception as exc:  # noqa: BLE001
+        print(f"권리분석 실패(건너뜀): {exc}")
+
+
 # ================================================================ 3. 온비드
 def fetch_onbid(cltr_type: str, region_filter: bool) -> list[dict]:
     now = today()
@@ -937,6 +1050,7 @@ def main() -> int:
             save_json("auction.json", {"updated": today().isoformat(), "items": auction})
             _safe_sold(prev, auction)
             _save_ended(prev, auction, prev_ended)
+            _safe_rights(auction)
         return 0
 
     complexes, dongs, status = [], [], {}
@@ -990,6 +1104,7 @@ def main() -> int:
         save_json("auction.json", {"updated": today().isoformat(), "items": auction})
         _safe_sold(prev, auction)
         _save_ended(prev, auction, prev_ended)
+        _safe_rights(auction)
     elif not (DATA_DIR / "auction.json").exists():
         save_json("auction.json", {"updated": today().isoformat(), "items": [], "error": True})
     else:
