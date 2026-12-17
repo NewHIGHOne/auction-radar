@@ -63,6 +63,14 @@ def rsi(closes, n=14):
     return 100 - 100 / (1 + ag / al)
 
 
+def atr(c, n=14):
+    """평균 실제 변동폭(ATR): 손절 참고선 계산용."""
+    if len(c) <= n:
+        return None
+    tr = [max(b["h"] - b["l"], abs(b["h"] - a["c"]), abs(b["l"] - a["c"])) for a, b in zip(c[:-1], c[1:])]
+    return sum(tr[-n:]) / n
+
+
 def fractals(highs, lows):
     """윌리엄스 프랙탈(5봉): 가운데 봉이 양옆 2개씩보다 높으면 저항, 낮으면 지지."""
     up = dn = None
@@ -190,7 +198,8 @@ def analyze(c):
     if r14 is not None and r14 <= 30:
         sig.append("과매도"); score += 1
     if r14 is not None and r14 >= 75:
-        sig.append("과열"); score -= 1
+        # 백테스트(코인 31개 일봉): RSI 75 이상은 꺾이기보다 추세가 이어진 경우가 많았음 → 감점 대신 가점
+        sig.append("강세 지속"); score += 1
     if trend == "상승":
         score += 1
     # 골든존 + 오르면서 터진 거래량 + 지지 위 = 전략 조합 충족
@@ -204,6 +213,7 @@ def analyze(c):
         "price": price,
         "chg1": chg(1), "chg7": chg(7), "chg30": chg(30),
         "rsi": r14, "trend": trend,
+        "atr": atr(c), "ma200": sma(closes, 200),
         "vol": vmax, "vdir": vdir, "accum": accum,
         "fib": {"hi": hi, "lo": lo, "up": up_swing, "pos": retr, "zone": zone, "levels": levels},
         "frac": {
@@ -352,8 +362,25 @@ def coins(old=None):
         if row["tf"]:
             futures_signals(row, oi_hist)
             items.append(row)
-    print(f"코인 {len(items)}개 ({src})")
-    return {"source": src, "items": items, "oiHist": oi_hist}
+    btc_up = btc_regime(items)
+    print(f"코인 {len(items)}개 ({src}) · BTC {'상승장' if btc_up else '하락장' if btc_up is False else '판단 불가'}")
+    return {"source": src, "items": items, "oiHist": oi_hist, "btcUp": btc_up}
+
+
+def btc_regime(items):
+    """BTC 일봉 종가가 200일 이동평균 위면 상승장. 하락장에서는 골든존·전략 조합 승률이 크게 낮아서(백테스트) 점수를 되돌리고 표시함."""
+    btc = next((it for it in items if it["sym"] == "BTC"), None)
+    a = btc and btc["tf"].get("1d")
+    if not a or not a.get("ma200"):
+        return None
+    up = a["price"] > a["ma200"]
+    if not up:
+        for it in items:
+            for x in it["tf"].values():
+                if "골든존" in x["signals"] or "전략 조합" in x["signals"]:
+                    x["score"] -= 2 * (("골든존" in x["signals"]) + ("전략 조합" in x["signals"]))
+                    x["signals"].append("BTC 하락장")
+    return up
 
 
 # ───────────── 주식 ─────────────
@@ -553,7 +580,10 @@ def stocks():
 
 # ───────────── 알림 (골든존 등 새 신호 → 휴대폰 푸시) ─────────────
 
-ALERT_SIGS = CFG.get("alertSignals", ["전략 조합", "골든존"])
+ALERT_SIGS = CFG.get("alertSignals", ["전략 조합", "골든존", "과매도"])
+ALERT_1D_ONLY = set(CFG.get("alert1dOnly", ["과매도"]))  # 4시간봉에서는 효과가 없던 신호
+BT = (CFG.get("backtest") or {}).get("items", {})
+REGIME_OFF = {"전략 조합", "골든존"}  # BTC 하락장에서는 코인 알림을 보내지 않음
 ALERT_COOL_H = CFG.get("alertCooldownHours", 24)
 TF_NAME = {"1d": "일봉", "4h": "4시간봉"}
 
@@ -584,7 +614,9 @@ def find_alerts(data, old):
             for tf, a in it.get("tf", {}).items():
                 base = f"{kind}|{it['sym']}|{tf}"
                 was = prev.get(base, set())
-                new = [s for s in ALERT_SIGS if s in a["signals"] and s not in was and f"{base}|{s}" not in log]
+                new = [s for s in ALERT_SIGS if s in a["signals"] and s not in was and f"{base}|{s}" not in log
+                       and not (s in ALERT_1D_ONLY and tf != "1d")
+                       and not (kind == "coins" and data["coins"].get("btcUp") is False and s in REGIME_OFF)]
                 if not new:
                     continue
                 # 전략 조합이 뜨면 골든존은 같이 묶어서 한 번만
@@ -594,14 +626,68 @@ def find_alerts(data, old):
                 out.append({
                     "t": now.strftime("%m-%d %H:%M"), "kind": kind, "sym": it["sym"], "name": it["name"],
                     "tf": tf, "sig": top, "price": a["price"],
-                    "text": f"{'🟣' if top == '전략 조합' else '🟡'} {it['name']} {TF_NAME.get(tf, tf)} {top}\n"
+                    "text": f"{'🟣' if top == '전략 조합' else '🔵' if top == '과매도' else '🟡'} {it['name']} {TF_NAME.get(tf, tf)} {top}\n"
                             f"가격 {fmt_price(a['price'], krw)} · RSI {a['rsi']:.0f} · {a['fib']['zone']}\n"
-                            f"신호: {', '.join(a['signals'])}",
+                            f"신호: {', '.join(a['signals'])}"
+                            + stop_line(a, krw) + bt_line(top, kind, tf),
                 })
     data["alertLog"] = log
     hist = out + (old.get("alerts") or [])
     data["alerts"] = hist[:40]
+    update_track(data, old, out, now)
     return out
+
+
+def stop_line(a, krw):
+    """손절 참고선: 가격 − ATR(평균 변동폭) × 2."""
+    if not a.get("atr") or not a.get("price"):
+        return ""
+    sp = a["price"] - 2 * a["atr"]
+    if sp <= 0:
+        return ""
+    return f"\n손절 참고 {fmt_price(sp, krw)} (−{(1 - sp / a['price']) * 100:.1f}%, ATR×2)"
+
+
+def bt_line(sig, kind, tf):
+    b = BT.get(sig)
+    if not b or kind != "coins" or tf != "1d":
+        return ""
+    return f"\n과거 검증(코인 일봉): 7일 승률 {b['w7']}% · 중간 수익 {b['m7']:+}%"
+
+
+TRACK_DAYS = 7
+
+
+def update_track(data, old, new, now):
+    """보낸 알림의 7일 뒤 결과를 쌓아서 실제 승률을 계산 (데이터가 쌓일수록 믿을 만해짐)."""
+    track = list(old.get("alertTrack") or [])
+    for a in new:
+        track.insert(0, {"at": now.isoformat(timespec="minutes"), "kind": a["kind"], "sym": a["sym"],
+                         "name": a["name"], "tf": a["tf"], "sig": a["sig"], "p0": a["price"]})
+    px = {}
+    for kind in ("coins", "stocks"):
+        for it in data[kind].get("items", []):
+            d1 = it.get("tf", {}).get("1d")
+            if d1:
+                px[(kind, it["sym"])] = d1["price"]
+    for x in track:
+        if x.get("r7") is not None:
+            continue
+        if now - datetime.fromisoformat(x["at"]) >= timedelta(days=TRACK_DAYS):
+            p = px.get((x["kind"], x["sym"]))
+            if p and x.get("p0"):
+                x["p7"] = p
+                x["r7"] = round((p / x["p0"] - 1) * 100, 2)
+                x["done"] = now.isoformat(timespec="minutes")
+    data["alertTrack"] = track[:500]
+    stats = {}
+    for x in data["alertTrack"]:
+        if x.get("r7") is None:
+            continue
+        s = stats.setdefault(x["sig"], [])
+        s.append(x["r7"])
+    data["trackStats"] = {k: {"n": len(v), "win": round(sum(1 for r in v if r > 0) / len(v) * 100),
+                              "med": sorted(v)[len(v) // 2]} for k, v in stats.items()}
 
 
 def push(alerts):
@@ -644,7 +730,8 @@ def main():
         except Exception:  # noqa: BLE001
             old = {}
     data = {"updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
-            "ntfyTopic": CFG.get("ntfyTopic", ""), "alertSignals": ALERT_SIGS}
+            "ntfyTopic": CFG.get("ntfyTopic", ""), "alertSignals": ALERT_SIGS,
+            "backtest": CFG.get("backtest")}
     for key, fn in (("coins", lambda: coins(old)), ("stocks", stocks)):
         try:
             res = fn()
@@ -664,7 +751,7 @@ def main():
     if not data["coins"]["items"] and not data["stocks"]["items"]:
         sys.exit("데이터를 하나도 받지 못했습니다")
     if os.environ.get("TEST_PUSH") == "1":
-        push([{"name": "테스트", "sig": "알림 연결 확인", "text": "✅ 시장 레이더 알림이 잘 연결됐습니다.\n골든존·전략 조합이 새로 뜨면 이렇게 옵니다."}])
+        push([{"name": "테스트", "sig": "알림 연결 확인", "text": "✅ 시장 레이더 알림이 잘 연결됐습니다.\n골든존·전략 조합·과매도가 새로 뜨면 이렇게 옵니다."}])
     push(alerts)
 
 
