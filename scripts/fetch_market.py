@@ -198,8 +198,9 @@ def analyze(c):
     if r14 is not None and r14 <= 30:
         sig.append("과매도"); score += 1
     if r14 is not None and r14 >= 75:
-        # 백테스트(코인 31개 일봉): RSI 75 이상은 꺾이기보다 추세가 이어진 경우가 많았음 → 감점 대신 가점
-        sig.append("강세 지속"); score += 1
+        # 백테스트: 코인 일봉에서만 추세가 이어진 경우가 많았음(30일 승률 56%) → 가점은 coins()에서 일봉에만.
+        # 코인 4시간봉(7일 승률 40%)·주식(47%)에선 효과 없어 점수 0
+        sig.append("강세 지속")
     if trend == "상승":
         score += 1
     # 골든존 + 오르면서 터진 거래량 + 지지 위 = 전략 조합 충족
@@ -355,6 +356,8 @@ def coins(old=None):
             try:
                 a = analyze(candles(b, tf))
                 if a:
+                    if tf == "1d" and "강세 지속" in a["signals"]:
+                        a["score"] += 1
                     row["tf"][tf] = a
             except Exception as e:  # noqa: BLE001
                 print(b, tf, "실패:", e)
