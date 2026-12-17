@@ -140,7 +140,7 @@
     <div id="soldStats"></div>
     <div id="soldRecent"></div>
   </div>
-  <div class="note">※ 예상 낙찰가는 최저가가 아니라 실제로 낙찰될 만한 값입니다. 같은 지역·종류의 실제 낙찰 사례가 5건 이상 모이면 그 낙찰가율 중앙값을, 아니면 기본값(아파트 감정가의 87%, 빌라·오피스텔 80%, 그 외 75%)을 쓰고, 직전 회차 최저가·시세 95%를 넘지 않게 잡았습니다. 대출은 감정가 70%와 낙찰가 80% 중 작은 값에서 방공제(소액임차 최우선변제금, 경기 2,500만·화성 2,800만)를 빼고 주택은 6억 한도(비주택은 감정가 60%)로 계산했습니다(무주택·비규제지역 기준). 세후 수익은 1년 보유 후 시세에 판다고 보고 취득세·법무비·명도 300만·수리 500만·이자 4.5%·중개 0.5%·단기 양도세(주택 77%, 비주택 55%)를 뺀 값입니다. 리스크 점수는 법원 비고란의 위험 단어로 매긴 참고용이며, 입찰 전 매각물건명세서와 등기부를 반드시 직접 확인하세요.</div>
+  <div class="note">※ 예상 낙찰가는 최저가가 아니라 실제로 낙찰될 만한 값입니다. 실제 낙찰 사례 중 같은 지역·종류·유찰 횟수(0회/1회/2회 이상) 사례가 5건 이상이면 그 낙찰가율 중앙값을, 부족하면 관심 지역 전체의 같은 종류·유찰 횟수, 그다음 같은 지역·종류 전체 순으로, 아니면 기본값(아파트 감정가의 87%, 빌라·오피스텔 80%, 그 외 75%)을 쓰고, 직전 회차 최저가·시세 95%를 넘지 않게 잡았습니다. 대출은 감정가 70%와 낙찰가 80% 중 작은 값에서 방공제(소액임차 최우선변제금, 경기 2,500만·화성 2,800만)를 빼고 주택은 6억 한도(비주택은 감정가 60%)로 계산했습니다(무주택·비규제지역 기준). 세후 수익은 1년 보유 후 시세에 판다고 보고 취득세·법무비·명도 300만·수리 500만·이자 4.5%·중개 0.5%·단기 양도세(주택 77%, 비주택 55%)를 뺀 값입니다. 리스크 점수는 법원 비고란의 위험 단어로 매긴 참고용이며, 입찰 전 매각물건명세서와 등기부를 반드시 직접 확인하세요.</div>
 </section>
 
 <!-- 2. 지도·시세 -->
@@ -295,14 +295,24 @@ function buildSoldStats() {
   const cut = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
   const g = {};
   SOLD.filter(x => x.rate > 0.2 && x.rate < 2 && (x.soldDate || x.saleDate || "") >= cut).forEach(x => {
-    [`${x.region}|${x.type}`, `*|${x.type}`].forEach(k => (g[k] = g[k] || []).push(x.rate));
+    const f = Math.min(x.fails || 0, 2);  // 유찰 0회 / 1회 / 2회 이상 — 유찰 횟수가 다르면 낙찰가율이 크게 달라서 따로 묶음
+    [`${x.region}|${x.type}|${f}`, `*|${x.type}|${f}`, `${x.region}|${x.type}`, `*|${x.type}`].forEach(k => (g[k] = g[k] || []).push(x.rate));
   });
   SOLDSTAT = Object.fromEntries(Object.entries(g).map(([k, v]) => [k, { n: v.length, med: median(v) }]));
 }
+// 같은 유찰 횟수끼리 먼저 비교 (유찰 1회 물건에 2회 유찰 사례가 섞이면 예상 낙찰가가 낮게 나옴)
 function soldRate(a) {
-  const s = SOLDSTAT[`${a.region}|${a.type}`], t = SOLDSTAT[`*|${a.type}`];
-  if (s && s.n >= 5) return { r: s.med, label: `${a.region} ${a.type} 실제 낙찰 ${s.n}건 중앙값 ${Math.round(s.med * 100)}%` };
-  if (t && t.n >= 5) return { r: t.med, label: `관심 지역 전체 ${a.type} 실제 낙찰 ${t.n}건 중앙값 ${Math.round(t.med * 100)}%` };
+  const f = Math.min(a.fails || 0, 2), fl = f === 2 ? "유찰 2회 이상" : `유찰 ${f}회`;
+  const tries = [
+    [`${a.region}|${a.type}|${f}`, `${a.region} ${a.type} ${fl}`],
+    [`*|${a.type}|${f}`, `관심 지역 전체 ${a.type} ${fl}`],
+    [`${a.region}|${a.type}`, `${a.region} ${a.type}`],
+    [`*|${a.type}`, `관심 지역 전체 ${a.type}`],
+  ];
+  for (const [k, name] of tries) {
+    const s = SOLDSTAT[k];
+    if (s && s.n >= 5) return { r: s.med, label: `${name} 실제 낙찰 ${s.n}건 중앙값 ${Math.round(s.med * 100)}%` };
+  }
   return null;
 }
 const defaultRate = (a) => a.type === "아파트" ? 0.87 : ["다세대", "연립", "오피스텔"].includes(a.type) ? 0.8 : 0.75;
