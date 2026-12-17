@@ -95,8 +95,8 @@
         <option value="qv">거래대금 순</option>
       </select>
     </div>
-    <details class="alert" id="alertBox"><summary>🔔 골든존 알림 받기 · 최근 알림</summary>
-      <div class="muted" style="margin:6px 0">골든존·전략 조합이 <b>새로</b> 뜨면 휴대폰으로 푸시가 옵니다. 같은 종목·같은 신호는 24시간에 한 번만 옵니다.</div>
+    <details class="alert" id="alertBox"><summary>🔔 알림 받기 · 최근 알림 · 실제 성적</summary>
+      <div class="muted" style="margin:6px 0">골든존·전략 조합(일봉·4시간봉)과 과매도(일봉만)가 <b>새로</b> 뜨면 휴대폰으로 푸시가 옵니다. 비트코인이 200일 평균선 아래(하락장)일 때는 코인 골든존·전략 조합 알림을 보내지 않습니다(과거 승률이 크게 낮았음). 같은 종목·같은 신호는 24시간에 한 번만 옵니다.</div>
       <ol>
         <li>휴대폰에 <b>ntfy(엔티파이) 앱 (무료)</b> 설치 — <a style="color:#f5c451" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">안드로이드</a> · <a style="color:#f5c451" href="https://apps.apple.com/app/ntfy/id1625396347">아이폰</a></li>
         <li>앱에서 <b>+</b> 누르고 Topic(주제) 칸에 <b id="topicTxt">-</b> 입력 → Subscribe(구독)</li>
@@ -113,6 +113,8 @@
   <div id="guideView" class="guide" hidden>
     <h3>관심도 점수</h3>
     아래 신호를 더하고 뺀 점수입니다. 높을수록 지금 볼 만한 자리라는 뜻이지, 오른다는 뜻은 아닙니다.
+    <h3>과거 검증 (백테스트)</h3>
+    <div id="btBox" class="muted">불러오는 중…</div>
     <h3>신호 설명</h3>
     <b>전략 조합</b> — 골든존 + 매수 폭발 + 지지선 위, 세 가지가 동시에 맞을 때 (+2)<br>
     <b>골든존</b> — 최근 90봉 상승(저점→고점) 후 되돌림이 피보나치 0.5~0.618 구간 (+2)<br>
@@ -122,10 +124,13 @@
     <b>거래량 급증</b> — 거래량은 2배 이상인데 방향이 애매함 (+1)<br>
     <b>매집 의심</b> — 최근 20봉 가격은 ±5% 안에서 옆으로 가는데, 거래량 평균이 그 전 40봉보다 1.4배 넘게 늘고 계속 늘어나는 중. 조용히 사 모으는 경우가 많음 (+1)<br>
     <b>프랙탈 돌파</b> — 마지막 프랙탈 고점(저항)을 이번 봉에 처음 넘음 (+2) · <b>저항 위</b> 이미 넘어 있음 (+1)<br>
-    <b>과매도</b> — RSI(상대강도지수) 30 이하 (+1) · <b>과열</b> RSI 75 이상 (−1)<br>
+    <b>과매도</b> — RSI(상대강도지수) 30 이하 (+1). 과거 검증에서 7일 안의 짧은 반등이 가장 잘 맞았던 신호<br>
+    <b>강세 지속</b> — RSI 75 이상 (+1). 예전엔 '과열'로 감점했지만, 과거 검증에서 꺾이기보다 추세가 이어진 경우가 많아 가점으로 바꿈<br>
+    <b>BTC 하락장</b> (코인) — 비트코인이 200일 평균선 아래일 때 골든존·전략 조합에 붙고 그 가점을 되돌림 (하락장 골든존 30일 승률 31%)<br>
     <b>지지 이탈</b> — 마지막 프랙탈 저점(지지) 아래로 내려감 (−2)<br>
     <b>외인·기관 매수</b> (주식) — 최근 5거래일 외국인과 기관이 둘 다 순매수 (+1) · <b>외인·기관 매도</b> 둘 다 순매도 (−1)<br>
     <b>롱 과열</b> (코인) — 펀딩비 +0.05% 이상, 매수 쪽에 돈이 너무 몰려 반대로 확 빠질 위험 (−1) · <b>숏 과열</b> 펀딩비 −0.03% 이하, 숏이 몰려 급반등(숏 스퀴즈) 가능성 (+1)<br>
+    <b>손절 참고</b> — 알림에 붙는 값: 가격 − ATR(최근 14봉 평균 변동폭) × 2. 과거 신호들은 7일 안에 중간값 −7~−10%까지 흔들렸습니다<br>
     <b>미결제 급증</b> (코인) — 선물에 걸린 돈(미결제약정, OI)이 24시간 새 15% 넘게 늘어남. 큰 움직임이 곧 나올 수 있다는 경보 (점수 없음)<br>
     <b>주요 공시</b> — 최근 7일 안에 자사주·공급계약·잠정실적 같은 공시 (+1) · <b>악재성 공시</b> 유상증자·전환사채·소송 등 (−1)<br>
     추세가 <b>상승</b>(가격 > 20일 평균 > 60일 평균)이면 +1
@@ -153,9 +158,9 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let D = null, tab = 'coins', sig = '';
-const SIGS_ALL = ['전략 조합','골든존','매수 폭발','매집 의심','프랙탈 돌파','과매도','투매','분산 경고','지지 이탈'];
+const SIGS_ALL = ['전략 조합','골든존','매수 폭발','매집 의심','프랙탈 돌파','과매도','강세 지속','투매','분산 경고','지지 이탈'];
 const SIGS_TAB = {coins: ['숏 과열','롱 과열','미결제 급증'], stocks: ['외인·기관 매수','외인·기관 매도','주요 공시','악재성 공시']};
-const TAGC = {'전략 조합':'p','골든존':'y','거래량 급증':'b','매수 폭발':'g','매집 의심':'b','투매':'r','분산 경고':'r','프랙탈 돌파':'g','저항 위':'g','과매도':'b','지지 이탈':'r','과열':'r','주요 공시':'b','악재성 공시':'r','외인·기관 매수':'g','외인·기관 매도':'r','롱 과열':'r','숏 과열':'b','미결제 급증':'y'};
+const TAGC = {'전략 조합':'p','골든존':'y','거래량 급증':'b','매수 폭발':'g','매집 의심':'b','투매':'r','분산 경고':'r','프랙탈 돌파':'g','저항 위':'g','과매도':'b','지지 이탈':'r','과열':'r','강세 지속':'g','BTC 하락장':'r','주요 공시':'b','악재성 공시':'r','외인·기관 매수':'g','외인·기관 매도':'r','롱 과열':'r','숏 과열':'b','미결제 급증':'y'};
 const eok = v => v == null ? '-' : (v > 0 ? '+' : '') + Math.round(v).toLocaleString('ko-KR') + '억';
 
 function fmtP(v, krw) {
@@ -275,7 +280,7 @@ function ago(s) {
 }
 function renderAlerts() {
   const tp = D && D.ntfyTopic;
-  if (!tp) { $('#alertBox').hidden = true; return; }
+  if (!tp) { $('#alertBox').hidden = true; renderBT(); return; }
   $('#topicTxt').textContent = tp;
   $('#topicWeb').href = 'https://ntfy.sh/' + tp;
   $('#topicCopy').onclick = e => { e.preventDefault(); navigator.clipboard?.writeText(tp).then(() => { e.target.textContent = '복사됨 ✓'; }); };
@@ -283,6 +288,20 @@ function renderAlerts() {
   $('#alertList').innerHTML = xs.length ? '<div class="muted">최근 알림</div>' + xs.slice(0, 15).map(a =>
     `<div class="al"><span class="muted">${esc(a.t)}</span> <span class="tag ${TAGC[a.sig]||''}">${esc(a.sig)}</span> <b>${esc(a.name)}</b> <span class="muted">${a.tf === '4h' ? '4시간봉' : '일봉'} · ${fmtP(a.price, a.kind === 'stocks')}</span></div>`).join('')
     : '<div class="muted">아직 보낸 알림이 없습니다. 새 신호가 뜨면 여기에도 쌓입니다.</div>';
+  const ts = D.trackStats || {}, tk = Object.keys(ts), pend = (D.alertTrack || []).filter(x => x.r7 == null).length;
+  $('#alertList').innerHTML += '<div class="muted" style="margin-top:8px">실제 성적 — 보낸 알림의 7일 뒤 결과</div>' + (tk.length
+    ? '<table><tr><th>신호</th><th>건수</th><th>승률</th><th>중간 수익</th></tr>' + tk.map(k => `<tr><td>${esc(k)}</td><td>${ts[k].n}</td><td>${ts[k].win}%</td><td>${ts[k].med > 0 ? '+' : ''}${ts[k].med}%</td></tr>`).join('') + '</table>'
+    : '<div class="muted">아직 7일이 지난 알림이 없습니다.</div>') + `<div class="muted">결과 기다리는 알림 ${pend}건 · 건수가 30건은 넘어야 승률을 믿을 만합니다.</div>`;
+  renderBT();
+}
+function renderBT() {
+  const b = D.backtest, box = $('#btBox'); if (!box) return;
+  if (!b || !b.items) { box.textContent = '자료 없음'; return; }
+  const row = (k, x) => `<tr><td>${esc(k)}</td><td>${x.n ?? '-'}</td><td>${x.w7}% / ${x.m7 > 0 ? '+' : ''}${x.m7}%</td><td>${x.w30}% / ${x.m30 > 0 ? '+' : ''}${x.m30}%</td></tr>`;
+  box.innerHTML = esc(b.note) + '<table><tr><th>신호</th><th>건수</th><th>7일 승률/수익</th><th>30일 승률/수익</th></tr>' + row('아무 날 (기준)', b.base) +
+    Object.entries(b.items).map(([k, x]) => row(k, x)).join('') + '</table>' +
+    Object.entries(b.items).filter(([, x]) => x.down).map(([k, x]) => `<div>${esc(k)}: ${esc(x.down)}</div>`).join('') +
+    '<div>기준보다 승률·수익이 높아야 의미 있는 신호입니다. 과거 결과가 앞으로를 보장하지 않으며, 지금 살아남은 코인만 검증해 결과가 좋게 나왔을 수 있습니다. 주식은 아직 검증 전입니다.</div>';
 }
 
 function render() {
