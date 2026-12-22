@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공수 지킴이 - 현장 일당과 못 받은 수당 계산</title>
+<meta name="description" content="공수를 누르면 월급, 휴일수당, 퇴직금까지 계산하는 무료 앱. 가입 없이 바로 씁니다.">
+<meta property="og:type" content="website"><meta property="og:title" content="공수 지킴이: 내가 못 받은 수당, 얼마일까?"><meta property="og:description" content="공수를 누르면 월급부터 휴일수당, 퇴직금까지. 가입 없이 무료"><meta property="og:image" content="https://newhighone.github.io/auction-radar/gongsu/banner.jpg"><meta property="og:url" content="https://newhighone.github.io/auction-radar/gongsu-home/">
+<link rel="canonical" href="https://newhighone.github.io/auction-radar/gongsu-home/"><link rel="icon" href="../gongsu/icon-192.png"><meta name="theme-color" content="#ffffff">
+<style>
+@font-face{font-family:'Do Hyeon';font-display:swap;src:url(../gongsu/dh-ko.woff2) format('woff2');unicode-range:U+1100-11FF,U+3000-D7FF}
+@font-face{font-family:'Do Hyeon';font-display:swap;src:url(../gongsu/dh-la.woff2) format('woff2');unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:'IBM Plex Sans KR';font-weight:400;font-display:swap;src:url(../gongsu/px-ko-400.woff2) format('woff2');unicode-range:U+1100-11FF,U+3000-D7FF}
+@font-face{font-family:'IBM Plex Sans KR';font-weight:400;font-display:swap;src:url(../gongsu/px-la-400.woff2) format('woff2');unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:'IBM Plex Sans KR';font-weight:700;font-display:swap;src:url(../gongsu/px-ko-700.woff2) format('woff2');unicode-range:U+1100-11FF,U+3000-D7FF}
+@font-face{font-family:'IBM Plex Sans KR';font-weight:700;font-display:swap;src:url(../gongsu/px-la-700.woff2) format('woff2');unicode-range:U+0-FF,U+2000-206F}
+:root{color-scheme:only light;--ink:#15181a;--sub:#555d63;--line:#dbe1ea;--blue:#2463eb;--wash:#eaf1ff;--red:#d93a1f;--amber:#ffb31a;--green:#0b7f63}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.65 'IBM Plex Sans KR',system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3{font-family:'Do Hyeon','IBM Plex Sans KR',sans-serif;font-weight:400;line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,6.2vw,72px)}h2{font-size:clamp(30px,4vw,44px)}h3{font-size:24px}p{margin:0}
+a{color:inherit}:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.w{max-width:1120px;margin:auto;padding:0 20px}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);z-index:5}
+header .w{display:flex;align-items:center;gap:26px;height:64px}
+.logo{display:flex;align-items:center;gap:8px;font:25px 'Do Hyeon',sans-serif;color:var(--blue);text-decoration:none;margin-right:auto;white-space:nowrap}
+nav{display:flex;gap:26px}nav a{text-decoration:none;padding:10px 0}nav a:hover{color:var(--blue)}
+.b{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 26px;border-radius:12px;font-weight:700;font-size:18px;text-decoration:none;background:var(--blue);color:#fff;border:2px solid var(--blue)}
+.b:hover{background:#174fc7}.b.o{background:#fff;color:var(--ink);border-color:var(--ink)}.b.s{min-height:44px;padding:0 18px;font-size:16px}
+.top{background:var(--wash);overflow:hidden}
+.top .w{display:grid;grid-template-columns:1.05fr 1fr;gap:20px;align-items:stretch}
+.say{padding:76px 0 72px}.say p{font-size:20px;margin:20px 0 28px;max-width:26em;color:#2d3438}.row{display:flex;gap:12px;flex-wrap:wrap}
+.pic{position:relative;margin-right:min(-20px,calc((1080px - 100vw)/2));min-height:420px}.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 30%}
+.pic small{position:absolute;right:12px;bottom:10px;background:#fff;color:var(--ink);padding:2px 8px;border-radius:4px;font-size:13px}
+section{padding:84px 0}
+.try{display:grid;grid-template-columns:1fr 1.25fr;gap:48px;align-items:center}.try>div>p{margin-top:14px;color:var(--sub)}
+.box{border:2px solid var(--ink);border-radius:16px;padding:24px}
+.box label{font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.box input{width:150px;height:48px;border:1px solid #9aa4ad;border-radius:10px;font:700 19px 'IBM Plex Sans KR',sans-serif;text-align:right;padding:0 12px;color:var(--ink)}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:18px 0}.wk button{border:0;background:none;padding:0;font:15px 'IBM Plex Sans KR',sans-serif;color:var(--ink);cursor:pointer}
+.wk b{display:grid;place-items:center;height:58px;border-radius:10px;font:26px 'Do Hyeon',sans-serif;margin-top:4px;color:#fff}
+.g0{background:#dff3ec;color:var(--green)!important;font-size:18px!important}.g1{background:var(--blue)}.g15{background:var(--amber);color:var(--ink)!important}.g2{background:var(--red)}
+.sum{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:14px;gap:10px}.sum strong{font:clamp(30px,5vw,42px) 'Do Hyeon',sans-serif;color:var(--blue);white-space:nowrap}
+.fine{font-size:15px;color:var(--sub)}
+.feat{background:#f5f8fc}.pair{display:grid;grid-template-columns:1fr 1fr;gap:56px 40px;margin-top:48px}
+.it{display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:center}.it img{width:100%;height:auto;border:6px solid var(--ink);border-radius:24px;background:#fff}.it p{margin-top:8px;color:#3b4348}
+.pay{display:grid;grid-template-columns:1fr 1.6fr;gap:48px}
+ol,dl{margin:0;padding:0}.pay li{list-style:none;border-top:1px solid var(--line);padding:20px 0;display:grid;grid-template-columns:40px 1fr;gap:12px}.pay li:last-child{border-bottom:1px solid var(--line)}.pay li i{font:normal 30px/1 'Do Hyeon',sans-serif;color:var(--red)}.pay li p{color:#3b4348}
+.in{background:var(--blue);color:#fff}.in .two{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin:32px 0}.in p{color:#fff}.in h3{margin-bottom:8px}.in .b{background:#fff;color:var(--blue);border-color:#fff}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;font-weight:700;padding:18px 0;font-size:18px}details p{padding:0 0 20px;color:#3b4348;max-width:44em}.faq h2{margin-bottom:28px}
+footer{border-top:1px solid var(--line);padding:32px 0 60px;color:var(--sub);font-size:15px}footer .w{display:flex;gap:10px 24px;flex-wrap:wrap}
+@media(max-width:860px){nav{display:none}header .w{height:60px}section{padding:60px 0}.top .w,.try,.pay,.pair,.in .two{grid-template-columns:1fr}.top .w{gap:0}.say{padding:40px 0 28px}.say p{font-size:18px;margin:14px 0 22px}.pic{margin:0 -20px;min-height:0;aspect-ratio:1.5}.try,.pay{gap:28px}.it{grid-template-columns:132px 1fr;gap:18px}.it img{border-width:4px;border-radius:18px}.box{padding:18px 14px}.wk{gap:4px}.wk b{height:52px;font-size:22px}.row .b{flex:1 1 150px;padding:0 12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header><div class="w"><a class="logo" href="#top"><svg width="38" height="28" viewBox="112 240 800 560" aria-hidden="true"><path d="M189 668C182 430 330 285 512 285s330 145 323 383z" fill="#fff" stroke="#15181a" stroke-width="28"/><path d="M414 282c30-34 168-34 196 0" fill="none" stroke="#15181a" stroke-width="26"/><path d="M442 276c32-22 108-22 140 0v262l-70-50-70 50z" fill="#e5270c" stroke="#15181a" stroke-width="24" stroke-linejoin="round"/><rect x="136" y="669" width="752" height="102" rx="51" fill="#fff" stroke="#15181a" stroke-width="28"/></svg>공수 지킴이</a>
+<nav aria-label="주 메뉴"><a href="#try">계산해 보기</a><a href="#feat">기능</a><a href="#pay">임금을 못 받았다면</a><a href="#install">설치 방법</a><a href="#faq">자주 묻는 질문</a></nav><a class="b s" href="../gongsu/">앱 열기</a></div></header>
+<main id="top">
+<div class="top"><div class="w"><div class="say"><h1>내가 못 받은 수당, 얼마일까?</h1><p>오늘 한 공수만 눌러 두세요. 월급부터 휴일수당, 퇴직금까지 계산합니다. 가입 없이 무료로 씁니다.</p><div class="row"><a class="b" href="../gongsu/">무료로 시작하기</a><a class="b o" href="#try">먼저 계산해 보기</a></div></div><div class="pic"><img src="../gongsu/hero.jpg" alt="배관을 조이는 반도체 현장 배관공"><small>AI로 만든 사진</small></div></div></div>
+<section id="try"><div class="w try"><div><h2>이번 주 공수를 눌러 보세요</h2><p>요일을 누를 때마다 휴무, 1, 1.5, 2공수로 바뀝니다. 단가는 내 일당으로 고치세요.</p></div>
+<div class="box"><label for="r">1공수 단가 <span><input id="r" inputmode="numeric" value="230,000" autocomplete="off"> 원</span></label><div class="wk" id="k"></div><div class="sum"><span id="n"></span><strong id="t" aria-live="polite"></strong></div><p class="fine" id="m"></p></div></div></section>
+<section class="feat" id="feat"><div class="w"><h2>현장에서 쓰는 계산만 담았습니다</h2><div class="pair">
+<div class="it"><img src="cal.webp" width="585" height="1140" loading="lazy" alt="달력에 날짜별 공수와 일당이 적힌 화면"><div><h3>한 달이 한 화면에</h3><p>날짜를 누르고 공수를 고르면 끝입니다. 요일별로 정해 두면 새 달도 저절로 채웁니다.</p></div></div>
+<div class="it"><img src="slip.webp" width="585" height="1140" loading="lazy" alt="내 기록과 급여명세서를 비교하는 화면"><div><h3>명세서와 맞춰 보기</h3><p>명세서 숫자와 통장에 들어온 돈을 넣으면 내 기록과 얼마나 다른지 바로 알려줍니다.</p></div></div>
+<div class="it"><img src="owed.webp" width="585" height="1140" loading="lazy" alt="공휴일 수당과 주휴수당을 계산한 화면"><div><h3>못 받았을 수 있는 수당</h3><p>공휴일, 주휴, 주말, 연장수당을 나눠 추정합니다. 언제까지 청구할 수 있는지도 보여줍니다.</p></div></div>
+<div class="it"><img src="sev.webp" width="585" height="1140" loading="lazy" alt="예상 퇴직금과 1년까지 남은 날을 보여주는 화면"><div><h3>퇴직금 미리 보기</h3><p>1년까지 며칠 남았는지, 채우면 얼마쯤인지 계산합니다.</p></div></div>
+</div><p class="fine" style="margin-top:36px">화면 속 숫자는 예시입니다. 수당과 퇴직금은 추정치이며 근로계약과 회사 규모에 따라 달라집니다.</p></div></section>
+<section id="pay"><div class="w pay"><div><h2>임금을 못 받았다면</h2><p style="margin-top:14px;color:var(--sub)">기록이 있으면 말이 짧아집니다. 아래 순서로 하세요.</p></div><ol>
+<li><i>1</i><div><h3>날짜별로 정리하기</h3><p>출근한 날, 공수, 단가를 적고 입금 내역과 문자, 출입 기록을 모읍니다. 앱의 '날짜별 증거 정리 복사'를 쓰면 됩니다.</p></div></li>
+<li><i>2</i><div><h3>회사에 글로 요청하기</h3><p>금액과 날짜를 문자나 카톡으로 보내 기록을 남깁니다. 임금과 퇴직금은 3년이 지나면 받기 어려워집니다.</p></div></li>
+<li><i>3</i><div><h3>노동청에 상담하고 진정하기</h3><p>고용노동부 상담 전화는 국번 없이 <a href="tel:1350">1350</a>입니다. 진정은 <a href="https://labor.moel.go.kr/" rel="noopener">노동포털</a>에서 낼 수 있습니다.</p></div></li>
+<li><i>4</i><div><h3>퇴직공제금도 확인하기</h3><p>건설 현장에서 일했다면 <a href="https://cwma.or.kr/" rel="noopener">건설근로자공제회</a>(<a href="tel:16661122">1666-1122</a>)에서 쌓인 날수를 확인하세요.</p></div></li></ol></div></section>
+<section class="in" id="install"><div class="w"><h2>휴대폰에 앱처럼 설치하기</h2><div class="two"><div><h3>갤럭시</h3><p>크롬이나 삼성 인터넷으로 앱을 엽니다. 메뉴에서 '홈 화면에 추가' 또는 '앱 설치'를 누릅니다.</p></div><div><h3>아이폰</h3><p>사파리로 앱을 엽니다. 아래 공유 버튼을 누르고 '홈 화면에 추가'를 고릅니다.</p></div></div><a class="b" href="../gongsu/">앱 열기</a></div></section>
+<section class="faq" id="faq"><div class="w"><h2>자주 묻는 질문</h2>
+<details><summary>내 월급을 다른 사람이 볼 수 있나요?</summary><p>아니요. 적은 내용은 쓰는 휴대폰에만 저장되고 운영자에게도 오지 않습니다. 대신 휴대폰을 바꾸기 전에 설정에서 백업 파일을 저장해 두세요.</p></details>
+<details><summary>정말 무료인가요?</summary><p>네. 결제나 가입이 없습니다.</p></details>
+<details><summary>계산된 수당을 그대로 받을 수 있나요?</summary><p>아닙니다. 일반적인 기준으로 낸 추정치입니다. 근로계약, 직원 수, 실제 근무시간에 따라 달라지니 청구하기 전에 1350이나 노무사에게 확인하세요.</p></details>
+<details><summary>앱스토어에 있나요?</summary><p>아직 없습니다. 지금은 인터넷 주소로 열어 홈 화면에 추가해서 씁니다.</p></details>
+<details><summary>불편한 점은 어디에 말하나요?</summary><p><a href="https://github.com/NewHIGHOne/auction-radar/issues" rel="noopener">문의 남기기</a>에 적어 주세요. 모두가 보는 게시판이니 급여나 개인정보는 적지 마세요.</p></details></div></section></main>
+<footer><div class="w"><span>운영 여나(YUNA)</span><a href="../gongsu/privacy.html">개인정보 처리방침</a><a href="../gongsu/">앱 열기</a></div></footer>
+<script>
+const V=[0,1,1.5,2],D=['월','화','수','목','금','토','일'],g=[1,1.5,1,1.5,1,1,0],$=i=>document.getElementById(i),f=n=>Math.round(n).toLocaleString('ko-KR');
+D.forEach((d,i)=>{const b=document.createElement('button');b.type='button';b.onclick=()=>{g[i]=V[(V.indexOf(g[i])+1)%4];draw()};$('k').append(b)});
+function draw(){const r=+$('r').value.replace(/\D/g,'').slice(0,7),s=g.reduce((a,b)=>a+b,0);[...$('k').children].forEach((b,i)=>{b.innerHTML=D[i]+'<b class="g'+String(g[i]).replace('.','')+'">'+(g[i]||'휴무')+'</b>';b.setAttribute('aria-label',D[i]+'요일 '+(g[i]?g[i]+'공수':'휴무'))});$('n').textContent='이번 주 '+s+'공수';$('t').textContent=f(s*r)+'원';$('m').textContent='이대로 4주면 '+f(s*r*4)+'원입니다. 세금을 떼기 전 금액입니다.'}
+$('r').oninput=e=>{const v=e.target.value.replace(/\D/g,'').slice(0,7);e.target.value=v?f(+v):'';draw()};draw();
+</script></body></html>
