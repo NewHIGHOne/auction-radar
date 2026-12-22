@@ -81,7 +81,7 @@ button.sum{border:0;background:none;padding:0;min-height:0;font-weight:400}.sum>
 details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;min-height:36px;display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:500}details p{margin:6px 0}ul.dates{margin:6px 0;padding:0;list-style:none;font-size:15px}ul.dates li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 </style>
 <section class="view" id="v-owed" hidden>
- <h2>못 받았을 수 있는 수당</h2>
+ <h2>덜 받은 수당 찾기</h2>
  <label>업체<select id="owSite"></select></label>
  <div id="owOut"></div>
  <p class="sub">추정치입니다. 실제 금액은 근로계약서 내용, 직원 수, 실제 근무시간에 따라 달라집니다. 회사가 다른 이름으로 이미 준 수당이 있으면 줄어듭니다.</p>
@@ -236,17 +236,17 @@ function drawSlip(form){const s=site(slipSite);slipSite=s.id;if(!slipYm)slipYm=y
  $('slipOut').innerHTML=o.join('')||'<p class="sub">숫자를 넣으면 바로 비교합니다.</p>'}
 $('slipSite').onchange=e=>{slipSite=e.target.value;drawSlip(1)};$('slipYm').onchange=e=>{if(e.target.value){slipYm=e.target.value;drawSlip(1)}};
 for(const[i,k]of[['sG','g'],['sD','d'],['sN','n']])$(i).oninput=e=>{(st.slips[slipSite+slipYm]??={})[k]=num(e.target.value);save('slips');drawSlip()};
-const GN={hol:['공휴일 수당','직원 5명 이상이면 평일 공휴일은 쉬어도 하루치를 받습니다. 일했다면 하루치에 1.5배가 더해집니다.'],juhu:['주휴수당','한 주를 빠짐없이 일하면 하루치를 더 받습니다. 계약서에 일당에 포함됐다고 적혀 있으면 설정에서 바꾸세요.'],sat:['주말 일한 날 부족분','평일 40시간을 채운 뒤의 토요일과 일요일은 1.5배입니다.'],ot:['평일 연장 부족분','출퇴근 시간을 적은 날만 계산합니다. 8시간 넘으면 1.5배, 밤 10시 이후는 0.5배가 더해집니다.']};
+const GN={hol:['공휴일 수당','직원 5명 이상이면 평일 공휴일은 쉬어도 하루치를 받습니다. 일했다면 하루치에 1.5배가 더해집니다.'],juhu:['주휴수당','한 주를 빠짐없이 일하면 하루치를 더 받습니다. 계약서에 일당에 포함됐다고 적혀 있으면 설정에서 바꾸세요.'],sat:['주말수당','평일 40시간을 채운 뒤의 토요일과 일요일은 1.5배입니다.'],ot:['평일 연장수당','출퇴근 시간을 적은 날만 계산합니다. 8시간 넘으면 1.5배, 밤 10시 이후는 0.5배가 더해집니다.']};
 function whyOwed(s,o){const P=past(),ks=mine(P,s.id),L=[];if(!ks.some(k=>P[k].g>0))L.push('이 업체로 적은 지난 공수가 없습니다. 달력에서 업체를 확인하세요.');else{
  if(s.inc)L.push('주휴수당이 일당에 포함된 것으로 되어 있어 주휴수당을 빼고 계산했습니다.');else if(!o.juhu.length)L.push('월요일부터 금요일까지 빠짐없이 적힌 주가 없어 주휴수당이 0원입니다.');
  if(!s.five)L.push('직원 5명 미만으로 되어 있어 공휴일·주말·연장수당을 계산하지 않았습니다.');
  else{const n=ks.filter(k=>P[k].g>1&&!(P[k].i&&P[k].o)&&D(k).getDay()%6).length;if(n)L.push('1공수 넘게 일한 평일 '+n+'일은 출퇴근 시간이 없어 연장수당을 계산하지 못했습니다. 달력의 자세히에서 적으면 계산합니다.')}}
  return L.length?`<div class="why"><b>이렇게 계산했습니다</b><ul>${L.map(x=>`<li>${x}</li>`).join('')}</ul>${s.inc||!s.five?'<a href="#set">업체 설정 고치기</a>':''}</div>`:''}
 function drawOwed(){const s=site(owSite);owSite=s.id;$('owSite').innerHTML=opts(s.id);const o=owed(past(),s),all=Object.values(o).flat(),t=all.reduce((a,x)=>a+x.w,0),first=all.map(x=>payday(x.d,s)).sort()[0];
- $('owOut').innerHTML=`<div class="owed"><div class="big">최대 ${won(t)}</div>${first?`<div>가장 오래된 것은 ${+first.slice(0,4)+3}년 ${md(first)}까지 청구할 수 있습니다</div>`:'<div>기록에서 찾은 부족분이 없습니다</div>'}</div>`+whyOwed(s,o)+Object.entries(GN).map(([k,[n,d]])=>{const w=o[k].reduce((a,x)=>a+x.w,0);return`<details><summary><span>${n} ${o[k].length?o[k].length+(k==='juhu'?'주':'일'):''}</span><b class="${w?'short':''}">${won(w)}</b></summary><p class="sub">${d}</p><ul class="dates">${o[k].map(x=>`<li><span>${x.d.replaceAll('-','.')} ${x.t}</span><span>${won(x.w)}</span></li>`).join('')}</ul></details>`}).join('')}
+ $('owOut').innerHTML=`<div class="owed"><div class="big">최대 ${won(t)}</div>${first?`<div>가장 오래된 것은 ${+first.slice(0,4)+3}년 ${md(first)}까지 청구할 수 있습니다</div>`:'<div>기록에서는 덜 받은 수당이 없습니다</div>'}</div>`+whyOwed(s,o)+Object.entries(GN).map(([k,[n,d]])=>{const w=o[k].reduce((a,x)=>a+x.w,0);return`<details><summary><span>${n} ${o[k].length?o[k].length+(k==='juhu'?'주':'일'):''}</span><b class="${w?'short':''}">${won(w)}</b></summary><p class="sub">${d}</p><ul class="dates">${o[k].map(x=>`<li><span>${x.d.replaceAll('-','.')} ${x.t}</span><span>${won(x.w)}</span></li>`).join('')}</ul></details>`}).join('')}
 $('owSite').onchange=e=>{owSite=e.target.value;drawOwed()};
 const copy=async(t,m)=>{try{await navigator.clipboard.writeText(t);$(m).textContent='복사했습니다'}catch(e){$(m).textContent='복사가 막혔습니다. 화면을 캡처해 주세요'}};
-$('copyEv').onclick=()=>{const s=site(owSite),o=owed(past(),s),L=[`[근무 기록] ${s.name}`,`일당 ${won(s.rate)}`,''];for(const k of mine(past(),s.id)){const e=st.days[k];L.push(`${k} (${'일월화수목금토'[D(k).getDay()]}) ${e.g>0?e.g+'공수 '+won(wage(e,s)):'휴무'}${e.i?` ${e.i}~${e.o}`:''}${HOL[k]?' '+HOL[k]:''}${e.m?' / '+e.m:''}`)}L.push('','[부족분 추정]');for(const k in GN)if(o[k].length){L.push(GN[k][0]+' '+won(o[k].reduce((a,x)=>a+x.w,0)));o[k].forEach(x=>L.push(`- ${x.d} ${x.t} ${won(x.w)}`))}copy(L.join('\n'),'copyMsg')};
+$('copyEv').onclick=()=>{const s=site(owSite),o=owed(past(),s),L=[`[근무 기록] ${s.name}`,`일당 ${won(s.rate)}`,''];for(const k of mine(past(),s.id)){const e=st.days[k];L.push(`${k} (${'일월화수목금토'[D(k).getDay()]}) ${e.g>0?e.g+'공수 '+won(wage(e,s)):'휴무'}${e.i?` ${e.i}~${e.o}`:''}${HOL[k]?' '+HOL[k]:''}${e.m?' / '+e.m:''}`)}L.push('','[덜 받은 수당 추정]');for(const k in GN)if(o[k].length){L.push(GN[k][0]+' '+won(o[k].reduce((a,x)=>a+x.w,0)));o[k].forEach(x=>L.push(`- ${x.d} ${x.t} ${won(x.w)}`))}copy(L.join('\n'),'copyMsg')};
 function drawSev(){const s=site(seSite);seSite=s.id;$('seSite').innerHTML=opts(s.id);const r=sever(past(),s);if(!r){$('seOut').innerHTML='<p style="margin-top:14px">이 업체 기록이 아직 없습니다.</p>';return}
  const ok=r.n>=365,left=gap(r.to,r.year);$('seOut').innerHTML=`<div class="owed"><div class="big">${won(ok?r.now:s.to?0:r.at1)}</div><div>${ok?'지금까지 일한 기준 예상 퇴직금':s.to?'1년이 안 돼 퇴직금이 없습니다':'지금처럼 벌면서 1년을 채웠을 때'}</div></div><div class="bar" role="img" aria-label="1년 중 ${Math.min(100,Math.round(r.n/3.65))}퍼센트"><i style="width:${Math.min(100,r.n/3.65)}%"></i></div>`+[['일하기 시작한 날',r.from],['마지막 기록',r.to+' ('+r.n+'일째)'],['1년 되는 날',r.year+(ok||s.to?'':' ('+left+'일 남음)')],['계산에 쓴 하루 임금',won(r.avg)]].map(x=>`<div class="row"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}
 $('seSite').onchange=e=>{seSite=e.target.value;drawSev()};
