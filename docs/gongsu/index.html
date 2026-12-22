@@ -14,7 +14,7 @@
 @font-face{font-family:'IBM Plex Sans KR';font-weight:700;font-display:swap;src:url(px-la-700.woff2) format('woff2');unicode-range:U+0-FF,U+2000-206F}
 :root{color-scheme:only light;--bg:#fff;--ink:#15181a;--sub:#565d61;--line:#dfe3e1;--vest:#dcf216;--on:#15181a;--red:#d5310c;--soft:#f3f6f1;--c0:#0b7f63;--c1:#2463eb;--c2:#ffb31a;--c3:#d93a1f}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;padding-bottom:84px}body[data-v=cal]{padding-bottom:236px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;padding-bottom:84px}body[data-v=cal] #v-cal{padding-top:10px}body[data-v=cal]{padding-bottom:292px}
 h1,h2,.big{font-family:"Do Hyeon","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
 h2{font-size:27px;margin-bottom:6px}p{margin:0 0 12px}.sub{color:var(--sub);font-size:14px}
 .wrap{max-width:760px;margin:auto;padding:0 16px}
@@ -31,40 +31,40 @@ label{display:block;font-size:14px;font-weight:500}label>*{margin-top:4px;font-w
 </style></head><body>
 
 <style>
-header{background:var(--vest);color:var(--on)}header .wrap{padding-block:14px 16px}
+header{background:var(--vest);color:var(--on)}header .wrap{padding-block:8px 12px}.hd{display:flex;align-items:center;gap:8px}.hd .nav{flex:1;padding-right:44px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 header h1{font-size:24px;display:flex;align-items:center;gap:9px}header h1 svg{width:44px;height:36px;flex:none}.nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .nav button{border:0;font-size:26px;width:48px;padding:0}.nav .big{font-size:25px}
-.sum{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-top:6px}.sum{flex-wrap:wrap}.sum>*{white-space:nowrap}.sum .big{font-size:clamp(28px,9vw,50px)}
+.sum{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-top:2px}.sum{flex-wrap:wrap}.sum>*{white-space:nowrap}.sum .big{font-size:clamp(28px,9vw,50px)}
 .sum span{white-space:pre;font-size:14px;line-height:1.35;font-weight:500;text-align:right}
 #note{background:var(--soft)}#note[hidden]{display:none}#note .wrap{padding:0 0 18px;max-width:760px}#note img{display:block;width:100%;height:clamp(190px,52vw,340px);object-fit:cover;object-position:78% 12%}#note div div{padding:16px 16px 0}#note h2{font-size:31px}#note button{width:100%;min-height:54px;font-size:18px}
 </style>
 <header><div class="wrap">
- <h1><svg viewBox="112 240 800 560" aria-hidden="true"><path d="M189 668C182 430 330 285 512 285s330 145 323 383z" fill="#fff" stroke="#15181a" stroke-width="28"/><path d="M414 282c30-34 168-34 196 0" fill="none" stroke="#15181a" stroke-width="26"/><path d="M442 276c32-22 108-22 140 0v262l-70-50-70 50z" fill="#e5270c" stroke="#15181a" stroke-width="24" stroke-linejoin="round"/><rect x="136" y="669" width="752" height="102" rx="51" fill="#fff" stroke="#15181a" stroke-width="28"/></svg>공수 지킴이</h1>
- <div class="nav"><button id="prev" aria-label="이전 달">‹</button><div class="big" id="ym"></div><button id="next" aria-label="다음 달">›</button></div>
+ <div class="hd"><h1><svg viewBox="112 240 800 560" aria-hidden="true"><path d="M189 668C182 430 330 285 512 285s330 145 323 383z" fill="#fff" stroke="#15181a" stroke-width="28"/><path d="M414 282c30-34 168-34 196 0" fill="none" stroke="#15181a" stroke-width="26"/><path d="M442 276c32-22 108-22 140 0v262l-70-50-70 50z" fill="#e5270c" stroke="#15181a" stroke-width="24" stroke-linejoin="round"/><rect x="136" y="669" width="752" height="102" rx="51" fill="#fff" stroke="#15181a" stroke-width="28"/></svg><span class="sr">공수 지킴이</span></h1><div class="nav"><button id="prev" aria-label="이전 달">‹</button><div class="big" id="ym"></div><button id="next" aria-label="다음 달">›</button></div></div>
  <div class="sum"><div class="big" id="sumPay"></div><span id="sumG"></span></div>
 </div></header>
-<div id="note" hidden><div class="wrap"><img src="hero.jpg" alt="배관을 조이는 반도체 현장 배관공"><div><h2>내 공수, 내가 지킨다</h2><p>날짜만 누르면 월급, 못 받은 수당, 퇴직금까지 계산합니다.</p><button class="main" id="begin">내 기록 시작</button><p class="sub" style="margin:10px 0 0">아래 달력은 예시입니다. 사진은 AI로 만들었습니다.</p></div></div></div>
+<div id="note" hidden><div class="wrap"><img src="hero.jpg" alt="배관을 조이는 반도체 현장 배관공"><div><p class="big" style="font-size:20px;color:var(--c1)">공수 지킴이</p><h2>내 공수, 내가 지킨다</h2><p>날짜만 누르면 월급, 못 받은 수당, 퇴직금까지 계산합니다.</p><button class="main" id="begin">내 기록 시작</button><button id="pick0" style="margin-top:8px">백업 파일 불러오기</button><span class="sub" id="msg0" role="status"></span><p class="sub" style="margin:10px 0 0">아래 달력은 예시입니다. 사진은 AI로 만들었습니다.</p></div></div></div>
 
 <main class="wrap">
 <style>
 #cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:2px solid var(--ink);border-left:1px solid var(--line)}
 #cal>*{border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 #cal i{font-style:normal;text-align:center;font-size:14px;padding:5px 0}
-#cal button{border-width:0 1px 1px 0;border-color:var(--line);border-style:solid;border-radius:0;min-height:76px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px;line-height:1.2}
+#cal button{border-width:0 1px 1px 0;border-color:var(--line);border-style:solid;border-radius:0;min-height:66px;padding:3px 1px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px;line-height:1.2}
 #cal button b{font:400 20px "Do Hyeon",sans-serif;width:88%;padding:4px 0;border-radius:4px}
 #cal .hol,#cal .sun{color:var(--red)}#cal small{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;max-width:100%}
 .g0{background:#d8f1ea;color:#075c47}.g1{background:var(--c1);color:#fff}.g2{background:var(--c2);color:#15181a}.g3{background:var(--c3);color:#fff}
-#cal .now>span{background:var(--ink);color:var(--bg);border-radius:9px;padding:0 6px}
+#cal u{text-decoration:none;font-size:8px;color:var(--c1);vertical-align:super;margin-left:1px}#cal .now>span{background:var(--ink);color:var(--bg);border-radius:9px;padding:0 6px}
 #cal [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink)}
 #pad{position:fixed;inset:auto 0 68px;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 18px #15181a1a;z-index:4}#pad .wrap{padding-block:8px 12px}#pad[hidden]{display:none}
-#pad .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}#pad .top button{border:0;color:var(--c1);font-weight:500;padding:4px 6px;font-size:15px}#padD{font-size:21px}
+#pad .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}#pad .top button{border:0;background:#e4ecff;color:var(--c1);font-weight:700;border-radius:22px;padding:4px 14px;font-size:15px;white-space:nowrap}#padS{white-space:nowrap}.ex{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.ex button{min-height:40px;border:0;background:var(--soft);border-radius:10px;padding:4px;font-size:15px;font-weight:500}#brush small{display:block;font:500 13px "IBM Plex Sans KR",sans-serif;margin-top:2px}#padD{font-size:21px}
 #brush{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#brush button{border:0;border-radius:12px;min-height:58px;padding:4px;font:400 25px "Do Hyeon",sans-serif}#brush .g0{background:var(--c0);color:#fff}
 </style>
 <section class="view" id="v-cal">
   <div id="cal"></div>
  <div id="mon"></div>
 </section>
-<div id="pad"><div class="wrap"><div class="top"><span class="big" id="padD"></span><span class="sub" id="saved" role="status" hidden></span><span><button id="undo">되돌리기</button><button id="more">경비·메모</button></span></div><div id="brush"></div></div></div>
+<div id="pad"><div class="wrap"><div class="top"><span><b class="big" id="padD"></b> <span class="sub" id="padS"></span></span><button id="rateB"></button></div><div id="brush"></div>
+<div class="ex"><button id="fill">한 달 채우기</button><button id="more">경비·메모</button><button id="undo">되돌리기</button></div><span class="sub" id="saved" role="status" hidden></span></div></div>
 
 <section class="view" id="v-slip" hidden>
  <h2>명세서와 맞춰 보기</h2><p class="sub" id="slipPeriod"></p>
@@ -113,17 +113,21 @@ dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:m
 #tabs{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);z-index:5}#tabs div{max-width:760px;margin:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 #tabs a{color:var(--sub);text-decoration:none;text-align:center;font-size:14px;padding:9px 0 12px;font-weight:500}#tabs svg{display:block;width:24px;height:24px;margin:0 auto 3px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#tabs a[aria-current]{color:var(--c1);font-weight:700}
 #dlg h3{font-size:16px;margin:16px 0 8px}.step{display:grid;grid-template-columns:58px 1fr 58px;gap:8px}.step button{border:0;border-radius:12px;background:#e4ecff;color:var(--c1);font-size:28px;padding:0;min-height:56px}.step input{text-align:center;font:400 28px "Do Hyeon",sans-serif;border-radius:12px}
-.foot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0 0}.foot .main{grid-column:1/-1;min-height:54px;font-size:18px}
+.huge{font:400 30px "Do Hyeon",sans-serif;min-height:60px;text-align:center}dialog h3{font-size:16px;margin:16px 0 8px}.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.seg button.g0,.seg button.g1,.seg button.g2,.seg button.g3{color:var(--ink);background:var(--soft)}.seg button{border:0;border-radius:10px;background:var(--soft);font:400 20px "Do Hyeon",sans-serif}.seg button[aria-pressed=true].g0{background:var(--c0);color:#fff}.seg button[aria-pressed=true].g1{background:var(--c1);color:#fff}.seg button[aria-pressed=true].g2{background:var(--c2)}.seg button[aria-pressed=true].g3{background:var(--c3);color:#fff}.foot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0 0}.foot .main{grid-column:1/-1;min-height:54px;font-size:18px}
 </style>
 <dialog id="dlg"><form method="dialog" id="dForm">
  <h2 id="dT"></h2>
  <h3>공수</h3><div class="step"><button type="button" id="dn" aria-label="공수 줄이기">−</button><input id="dG" inputmode="decimal" aria-label="공수, 1.725처럼 직접 적어도 됩니다"><button type="button" id="up" aria-label="공수 늘리기">+</button></div>
+ <label style="margin-top:12px">이 날만 단가가 다르면 (원)<input id="dR" inputmode="numeric"></label>
  <h3>쓴 돈 (원)</h3><div class="two" id="dX"></div>
  <h3>받은 일비와 메모</h3><div class="two"><label>일비 (원)<input id="dA" inputmode="numeric" placeholder="0"></label><label>메모<input id="dM"></label></div>
  <details><summary>출퇴근 시간·업체</summary><div class="two" style="margin-top:8px"><label>출근<input id="dI" type="time"></label><label>퇴근<input id="dO" type="time"></label>
  <label>쉬는 시간 (분)<input id="dB" inputmode="numeric" placeholder="예: 120"></label><label>업체<select id="dS"></select></label></div></details>
  <div class="foot"><button class="main" value="ok">저장</button><button value="del">기록 지우기</button><button value="no">닫기</button></div>
 </form></dialog>
+<dialog id="nDlg"><form method="dialog"><h2>먼저 두 가지만</h2><h3>1공수 단가 (원)</h3><input id="nR" inputmode="numeric" placeholder="예: 270,000" class="huge"><h3>업체 이름</h3><input id="nN" placeholder="예: 태경 (비워도 됩니다)"><p class="sub" style="margin:12px 0 0">급여 날짜와 세금은 나중에 설정에서 채우면 됩니다.</p><div class="foot"><button class="main" value="ok">달력 시작</button><button value="no" style="grid-column:1/-1">닫기</button></div></form></dialog>
+<dialog id="rDlg"><form method="dialog"><h2>단가 바꾸기</h2><p class="sub" id="rS"></p><input id="rR" inputmode="numeric" class="huge" aria-label="1공수 단가 (원)"><div class="foot"><button class="main" value="from" id="rF"></button><button value="all">전체 날짜에 적용</button><button value="no">닫기</button></div></form></dialog>
+<dialog id="fDlg"><form method="dialog"><h2>한 달 채우기</h2><p class="sub">비어 있는 날만 채웁니다. 이미 적은 날은 그대로 둡니다.</p><div id="fO"></div><div class="foot"><button class="main" value="ok" id="fB"></button><button value="no" style="grid-column:1/-1">닫기</button></div></form></dialog>
 <nav id="tabs" aria-label="메뉴"><div><a href="#cal"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 2.5V7M16 2.5V7M8 15l3 3 5-5"/></svg>달력</a><a href="#slip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5h14v19l-3.5-2.5L12 21.500 8.500 19 5 21.500zM9 8h6M9 12.500h6"/></svg>명세서</a><a href="#owed"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><path d="M6.500 8.500l2.500 7 3-7 3 7 2.500-7M5.500 12h13"/></svg>못 받은 돈</a><a href="#sev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v12H4zM8.500 9V5.500a3.500 3.500 0 0 1 7 0V9M12 13.500v3"/></svg>퇴직금</a><a href="#set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.300"/><circle cx="9" cy="17" r="2.300"/></svg>설정</a></div></nav>
 
 <script>
@@ -134,7 +138,7 @@ const HOL={};for(const x of `2024:1-1 신정,2-9 설날,2-10 설날,2-12 대체�
 2026:1-1 신정,2-16 설날,2-17 설날,2-18 설날,3-1 삼일절,3-2 대체휴일,5-1 노동절,5-5 어린이날,5-24 부처님오신날,5-25 대체휴일,6-3 선거일,6-6 현충일,7-17 제헌절,8-15 광복절,8-17 대체휴일,9-24 추석,9-25 추석,9-26 추석,10-3 개천절,10-5 대체휴일,10-9 한글날,12-25 성탄절
 2027:1-1 신정,2-6 설날,2-7 설날,2-8 설날,2-9 대체휴일,3-1 삼일절,5-1 노동절,5-3 대체휴일,5-5 어린이날,5-13 부처님오신날,6-6 현충일,7-17 제헌절,7-19 대체휴일,8-15 광복절,8-16 대체휴일,9-14 추석,9-15 추석,9-16 추석,10-3 개천절,10-4 대체휴일,10-9 한글날,10-11 대체휴일,12-25 성탄절,12-27 대체휴일`.split('\n')){const[y,l]=x.split(':');for(const k of l.split(',')){const[md,n]=k.split(' '),[m,d]=md.split('-');HOL[y+'-'+pad(m)+'-'+pad(d)]=n}}
 const mine=(days,id)=>Object.keys(days).filter(k=>days[k].s===id).sort();
-const wage=(e,s)=>Math.round((e?.g||0)*s.rate);
+const wage=(e,s)=>Math.round((e?.g||0)*(e?.r||s.rate));
 function period(ym,sd){const[y,m]=ym.split('-').map(Number);return sd<=1?[ym+'-01',S(new Date(y,m,0))]:[S(new Date(y,m-2,sd)),S(new Date(y,m-1,sd-1))]}
 function payday(date,s){const d=D(date);let y=d.getFullYear(),m=d.getMonth();if(s.sd>1&&d.getDate()>=s.sd)m++;const last=new Date(y,m+2,0).getDate();return S(new Date(y,m+1,Math.min(s.pd||15,last)))}
 function total(days,s,a,b){let g=0,n=0,p=0;for(const k of mine(days,s.id))if(k>=a&&k<=b&&days[k].g>0){g+=days[k].g;n++;p+=wage(days[k],s)}return{g:Math.round(g*100)/100,n,p}}
@@ -150,14 +154,14 @@ function owed(days,s){const out={hol:[],juhu:[],sat:[],ot:[]},ks=mine(days,s.id)
    if((s.five||x.h==='노동절')&&x.h&&x.i<5){if(!x.w){if(wk.some(q=>q.w))put('hol',x.d,B,x.h+' 쉼')}else put('hol',x.d,B+B*(s.five?1.5:1)*Math.min(1,x.e.g)-p,x.h+' 근무')}
    else if(s.five&&x.w&&x.i===5&&!x.h&&wd.filter(q=>q.w).length===5)put('sat',x.d,B*1.5*Math.min(1,x.e.g)-p,'토요일');
    else if(s.five&&x.w&&(x.i===6||x.h))put('sat',x.d,B*1.5*Math.min(1,x.e.g)-p,x.h||'일요일');
-   else if(s.five&&x.w&&x.i<5){const q=hours(x.e);if(q&&q.h>8)put('ot',x.d,B/8*((q.h-8)*1.5+q.night*.5)-(x.e.g-1)*s.rate,'일한 시간 '+Math.round(q.h*10)/10+'시간')}}}
+   else if(s.five&&x.w&&x.i<5){const q=hours(x.e);if(q&&q.h>8)put('ot',x.d,B/8*((q.h-8)*1.5+q.night*.5)-(x.e.g-1)*(x.e.r||s.rate),'일한 시간 '+Math.round(q.h*10)/10+'시간')}}}
  return out}
 function sever(days,s){const ks=mine(days,s.id);if(!ks.length)return null;const from=s.from||ks[0],to=s.to||ks[ks.length-1],e=D(to);let a=add(S(new Date(e.getFullYear(),e.getMonth()-3,Math.min(e.getDate(),new Date(e.getFullYear(),e.getMonth()-2,0).getDate()))),1);if(a<from)a=from;
  const w=total(days,s,a,to).p,base=s.inc?s.rate*(s.pct||79)/100:s.rate,avg=Math.max(w/(gap(a,to)+1),base),n=gap(from,to)+1,f=D(from),year=S(new Date(f.getFullYear()+1,f.getMonth(),f.getDate()-1));return{from,to,a,avg,n,year,now:avg*30*n/365,at1:avg*30}}
 /*END*/
 {
 const $=i=>document.getElementById(i),won=n=>Math.round(n).toLocaleString('ko-KR')+'원',esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),md=s=>{const[,m,d]=s.split('-');return+m+'월 '+ +d+'일'},num=v=>{const n=parseFloat(String(v).replace(/[^\d.]/g,''));return isFinite(n)?n:0};
-const today=()=>S(new Date()),newSite=(o={})=>({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:'새 업체',rate:200000,from:'',to:'',sd:1,pd:15,five:true,inc:false,pct:79,tax:'biz',rep:0,...o});
+const man=n=>Math.round(n/100)/100+'만';const comma=e=>{const n=num(e.target.value);e.target.value=n?n.toLocaleString('ko-KR'):''};const today=()=>S(new Date()),newSite=(o={})=>({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:'새 업체',rate:200000,from:'',to:'',sd:1,pd:15,five:true,inc:false,pct:79,tax:'biz',rep:0,...o});
 let st={sites:[],days:{},slips:{}},sample=false,ym=today().slice(0,7),cur=null,hist=[],dbc=null,mode='local',ready=false;
 const KEY='gongsu-v1';
 function mkSample(){const s=newSite({id:'ex',name:'예시',rate:230000,sd:1,pd:15});const t=D(today()),a=new Date(t.getFullYear(),t.getMonth()-3,1),days={};for(let d=S(a),n=0;d<=today();d=add(d,1),n++){const w=D(d).getDay();days[d]={s:'ex',g:w===0||HOL[d]?0:w===6?(n%2?1:0):n%4===3?1:n%5===2?2:1.5}}s.from=S(a);return{sites:[s],days,slips:{}}}
@@ -181,24 +185,24 @@ async function load(){let loc=null;try{loc=JSON.parse(localStorage.getItem(KEY))
 function push(k){hist.push([k,st.days[k]?{...st.days[k]}:null]);if(hist.length>60)hist.shift()}
 function setDay(k,e){push(k);if(e)st.days[k]=e;else delete st.days[k];save('m-'+k.slice(0,7));draw()}
 let sel=today();const BR=[['0','휴무',0],['1','1',1],['1.5','1.5',2],['2','2',3]];
-$('brush').innerHTML=BR.map(([b,n,c])=>`<button data-b="${b}" class="g${c}"${b==='0'?'':` aria-label="${n}공수"`}>${n}</button>`).join('');
-$('brush').onclick=e=>{const b=e.target.dataset.b;if(!b)return;const k=sel,o=st.days[k],nx=add(k,1);if(!o&&nx.slice(0,7)===ym)sel=nx;setDay(k,{...(o||{}),s:o?.s||last().id,g:+b})};
+$('brush').innerHTML=BR.map(([b,n,c])=>`<button data-b="${b}" class="g${c}"${b==='0'?'':` aria-label="${n}공수"`}>${n}<small></small></button>`).join('');
+$('brush').onclick=e=>{const b=e.target.closest('button')?.dataset.b;if(!b)return;const k=sel,o=st.days[k],nx=add(k,1);if(!o&&nx.slice(0,7)===ym)sel=nx;setDay(k,{...(o||{}),s:o?.s||last().id,g:+b})};
 $('cal').onclick=e=>{const b=e.target.closest('button');if(b){sel=b.dataset.d;drawCal();if(sample)$('begin').scrollIntoView({block:'center'})}};
 $('more').onclick=()=>openDay(sel);
 const XN=[['t','교통비'],['m','자재비'],['f','식비'],['k','간식비'],['h','숙박비'],['e','기타']];
 $('dX').innerHTML=XN.map(([k,n])=>`<label>${n}<input id="x${k}" inputmode="numeric" placeholder="0"></label>`).join('');
 const stepG=n=>{$('dG').value=Math.max(0,Math.min(5,Math.round((num($('dG').value)+n)*1000)/1000))};$('up').onclick=()=>stepG(.5);$('dn').onclick=()=>stepG(-.5);
 const spent=e=>Object.values(e?.x||{}).reduce((a,x)=>a+x,0);
-$('undo').onclick=()=>{const h=hist.pop();if(!h)return;if(h[1])st.days[h[0]]=h[1];else delete st.days[h[0]];sel=h[0];ym=sel.slice(0,7);save('m-'+h[0].slice(0,7));draw()};
+const snap=()=>hist.push({all:JSON.stringify(st)});$('undo').onclick=()=>{const h=hist.pop();if(!h)return;if(h.all){const o=allIds();st=JSON.parse(h.all);save(...new Set([...o,...allIds()]));return draw()}if(h[1])st.days[h[0]]=h[1];else delete st.days[h[0]];sel=h[0];ym=sel.slice(0,7);save('m-'+h[0].slice(0,7));draw()};
 const opts=v=>st.sites.map(s=>`<option value="${esc(s.id)}"${s.id===v?' selected':''}>${esc(s.name)}</option>`).join('');
-function openDay(k){cur=k;const e=st.days[k]||{};$('dT').textContent=md(k)+(HOL[k]?' · '+HOL[k]:'');$('dG').value=e.g??'';$('dS').innerHTML=opts(e.s||last().id);$('dI').value=e.i||'';$('dO').value=e.o||'';$('dB').value=e.b||'';$('dM').value=e.m||'';$('dA').value=e.a||'';XN.forEach(([q])=>$('x'+q).value=e.x?.[q]||'');$('dlg').returnValue='';$('dlg').showModal()}
-$('dlg').onclose=()=>{const v=$('dlg').returnValue;if(v==='del'&&!sample)setDay(cur,null);if(v==='ok'&&!sample)setDay(cur,{s:$('dS').value,g:Math.min(5,num($('dG').value)),i:$('dI').value,o:$('dO').value,b:Math.min(720,num($('dB').value)),m:$('dM').value,...(()=>{const x={};XN.forEach(([q])=>{const n=Math.min(1e8,Math.round(num($('x'+q).value)));if(n)x[q]=n});const a=Math.min(1e8,Math.round(num($('dA').value)));return{...(Object.keys(x).length?{x}:{}),...(a?{a}:{})}})()})};
+function openDay(k){cur=k;const e=st.days[k]||{};$('dT').textContent=md(k)+(HOL[k]?' · '+HOL[k]:'');$('dG').value=e.g??'';$('dS').innerHTML=opts(e.s||last().id);$('dI').value=e.i||'';$('dO').value=e.o||'';$('dB').value=e.b||'';$('dM').value=e.m||'';$('dA').value=e.a||'';$('dR').value=e.r||'';$('dR').placeholder=site(e.s).rate.toLocaleString('ko-KR');XN.forEach(([q])=>$('x'+q).value=e.x?.[q]||'');$('dlg').returnValue='';$('dlg').showModal()}
+$('dlg').onclose=()=>{const v=$('dlg').returnValue;if(v==='del'&&!sample)setDay(cur,null);if(v==='ok'&&!sample)setDay(cur,{s:$('dS').value,g:Math.min(5,num($('dG').value)),i:$('dI').value,o:$('dO').value,b:Math.min(720,num($('dB').value)),m:$('dM').value,...(()=>{const x={};XN.forEach(([q])=>{const n=Math.min(1e8,Math.round(num($('x'+q).value)));if(n)x[q]=n});const a=Math.min(1e8,Math.round(num($('dA').value)));const rr=Math.min(5e6,num($('dR').value));return{...(rr?{r:rr}:{}),...(Object.keys(x).length?{x}:{}),...(a?{a}:{})}})()})};
 const move=n=>{const[y,m]=ym.split('-').map(Number);ym=S(new Date(y,m-1+n,1)).slice(0,7);sel=ym===today().slice(0,7)?today():ym+'-01';draw()};$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
 
 function drawCal(){const[y,m]=ym.split('-').map(Number),n=new Date(y,m,0).getDate(),off=new Date(y,m-1,1).getDay(),t=today();
- $('padD').textContent=md(sel)+' ('+'일월화수목금토'[D(sel).getDay()]+')';
+ $('padD').textContent=md(sel)+' ('+'일월화수목금토'[D(sel).getDay()]+')';{const e=st.days[sel],q=site(e?.s),rt=e?.r||q.rate;$('padS').textContent=st.sites.length>1?q.name:'';$('rateB').textContent='단가 '+won(rt);$('brush').querySelectorAll('button').forEach(b=>b.lastChild.textContent=+b.dataset.b?man(b.dataset.b*rt):'0원')}
  let h=[...'일월화수목금토'].map((x,i)=>`<i${i?'':' class="sun"'}>${x}</i>`).join('')+'<span></span>'.repeat(off);
- for(let i=1;i<=n;i++){const k=ym+'-'+pad(i),e=st.days[k],w=(off+i-1)%7,s=e&&st.sites.find(q=>q.id===e.s);h+=`<button data-d="${k}" aria-pressed="${k===sel}" class="${HOL[k]?'hol':w?'':'sun'} ${k===t?'now':''}"><span>${i}</span>${e?`<b class="g${e.g<=0?0:e.g<=1?1:e.g<2?2:3}">${e.g>0?e.g:'휴무'}</b><small>${esc(e.m||s?.name||'')}</small>`:HOL[k]?`<small>${HOL[k]}</small>`:''}</button>`}
+ for(let i=1;i<=n;i++){const k=ym+'-'+pad(i),e=st.days[k],w=(off+i-1)%7,s=e&&st.sites.find(q=>q.id===e.s);h+=`<button data-d="${k}" aria-pressed="${k===sel}" class="${HOL[k]?'hol':w?'':'sun'} ${k===t?'now':''}"><span>${i}${e&&(e.m||e.x||e.a)?'<u>●</u>':''}</span>${e?`<b class="g${e.g<=0?0:e.g<=1?1:e.g<2?2:3}">${e.g>0?e.g:'휴무'}</b><small>${e.g>0?man(wage(e,s||last())):esc(HOL[k]||'')}</small>`:HOL[k]?`<small>${HOL[k]}</small>`:''}</button>`}
  $('cal').innerHTML=h+'<span></span>'.repeat((7-(off+n)%7)%7);
  const ks=Object.keys(st.days).filter(k=>k.startsWith(ym)),xs=XN.map(([q,n])=>[n,ks.reduce((a,k)=>a+(st.days[k].x?.[q]||0),0)]).filter(x=>x[1]),al=ks.reduce((a,k)=>a+(st.days[k].a||0),0),ex=xs.reduce((a,x)=>a+x[1],0),tp=st.sites.reduce((a,s)=>a+total(st.days,s,ym+'-01',ym+'-31').p,0),R=[];
  if(ks.some(k=>k>t&&st.days[k].g>0))R.push(['오늘까지 번 돈',st.sites.reduce((a,s)=>a+total(st.days,s,ym+'-01',t<ym+'-31'?t:ym+'-31').p,0)]);
@@ -226,7 +230,7 @@ $('copyEv').onclick=()=>{const s=site(owSite),o=owed(past(),s),L=[`[근무 기�
 function drawSev(){const s=site(seSite);seSite=s.id;$('seSite').innerHTML=opts(s.id);const r=sever(past(),s);if(!r){$('seOut').innerHTML='<p style="margin-top:14px">이 업체 기록이 아직 없습니다.</p>';return}
  const ok=r.n>=365,left=gap(r.to,r.year);$('seOut').innerHTML=`<div class="owed"><div class="big">${won(ok?r.now:s.to?0:r.at1)}</div><div>${ok?'지금까지 일한 기준 예상 퇴직금':s.to?'1년이 안 돼 퇴직금이 없습니다':'지금처럼 벌면서 1년을 채웠을 때'}</div></div><div class="bar" role="img" aria-label="1년 중 ${Math.min(100,Math.round(r.n/3.65))}퍼센트"><i style="width:${Math.min(100,r.n/3.65)}%"></i></div>`+[['일하기 시작한 날',r.from],['마지막 기록',r.to+' ('+r.n+'일째)'],['1년 되는 날',r.year+(ok||s.to?'':' ('+left+'일 남음)')],['계산에 쓴 하루 임금',won(r.avg)]].map(x=>`<div class="row"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}
 $('seSite').onchange=e=>{seSite=e.target.value;drawSev()};
-function drawSet(){const F=[['name','이름'],['rate','1공수 금액 (원)'],['from','시작한 날','date'],['to','그만둔 날 (다니는 중이면 비움)','date'],['sd','급여 계산 시작일 (예: 26)'],['pd','다음 달 입금일 (예: 20)']];
+function drawSet(){const F=[['name','이름'],['rate','지금 1공수 단가 (원)'],['from','시작한 날','date'],['to','그만둔 날 (다니는 중이면 비움)','date'],['sd','급여 계산 시작일 (예: 26)'],['pd','다음 달 입금일 (예: 20)']];
  $('sites').innerHTML=st.sites.map((s,i)=>`<details ${s.id===last().id?'open':''}><summary>${esc(s.name)||' '}<span class="sub">${won(s.rate)}</span></summary><div class="two" style="margin-top:8px">${F.map(([k,n,t])=>`<label>${n}<input id="f${i}${k}" data-i="${i}" data-k="${k}" type="${t||'text'}" value="${esc(s[k])}"></label>`).join('')}
  <label>주휴수당<select id="f${i}inc" data-i="${i}" data-k="inc"><option value="">계약서에 포함 표시 없음</option><option value="1"${s.inc?' selected':''}>일당에 포함됨</option></select></label>
  ${s.inc?`<label>기본급 비율 (%)<input id="f${i}pct" data-i="${i}" data-k="pct" inputmode="decimal" value="${s.pct}"></label>`:''}
@@ -238,14 +242,24 @@ function drawSet(){const F=[['name','이름'],['rate','1공수 금액 (원)'],['
 $('sites').onchange=e=>{const{i,k}=e.target.dataset;if(!k)return;const s=st.sites[i],v=e.target.value;s[k]=['rate','sd','pd','pct','rep'].includes(k)?num(v):k==='inc'||k==='five'?!!v:v.trim();if(k==='rate')s.rate=Math.min(5e6,s.rate);if(k==='rep')s.rep=Math.min(5e7,s.rep);if(k==='pct')s.pct=Math.min(100,Math.max(1,s.pct));if(k==='sd')s.sd=Math.min(28,Math.max(1,s.sd|0));if(k==='pd')s.pd=Math.min(31,Math.max(1,s.pd|0));save('set');if(k==='inc'||k==='tax')setTimeout(()=>{draw();$(e.target.id)?.focus()});else{if(k!=='five')e.target.value=s[k];const h=e.target.closest('details').querySelector('summary');h.firstChild.data=s.name||' ';h.lastChild.textContent=won(s.rate);drawTop()}};
 $('sites').onclick=e=>{const rm=e.target.dataset.rm;if(rm!=null){st.sites.splice(rm,1);save('set');return draw()}const i=e.target.dataset.use;if(i!=null){st.cur=st.sites[i].id;save('set');draw()}};
 $('addSite').onclick=()=>{const s=newSite();st.sites.push(s);st.cur=s.id;save('set');draw()};
-$('begin').onclick=()=>{navigator.storage?.persist?.().catch(()=>{});sample=false;hist=[];const s=newSite({name:'내 업체',from:today()});st={sites:[s],days:{},slips:{},cur:s.id};slipSite=owSite=seSite=null;save('set');sel=today();ym=sel.slice(0,7);location.hash='set';draw();scrollTo(0,0)};
+for(const x of['nR','rR','dR','dA'])$(x).oninput=comma;XN.forEach(([q])=>$('x'+q).oninput=comma);
+$('begin').onclick=()=>{$('nDlg').returnValue='';$('nDlg').showModal()};$('pick0').onclick=()=>$('bkF').click();
+$('nDlg').onclose=()=>{if($('nDlg').returnValue!=='ok')return;navigator.storage?.persist?.().catch(()=>{});sample=false;hist=[];const s=newSite({name:$('nN').value.trim()||'내 업체',rate:Math.min(5e6,num($('nR').value))||200000});st={sites:[s],days:{},slips:{},cur:s.id};slipSite=owSite=seSite=null;sel=today();ym=sel.slice(0,7);save('set');draw();scrollTo(0,0)};
+$('rateB').onclick=()=>{const e=st.days[sel],q=site(e?.s);$('rS').textContent=q.name+' 1공수 금액';$('rR').value=(e?.r||q.rate).toLocaleString('ko-KR');$('rF').textContent=md(sel)+'부터 적용';$('rDlg').returnValue='';$('rDlg').showModal();$('rR').select()};
+$('rDlg').onclose=()=>{const v=$('rDlg').returnValue,n=Math.min(5e6,num($('rR').value));if(!n||(v!=='from'&&v!=='all'))return;const q=site(st.days[sel]?.s);snap();for(const k of mine(st.days,q.id)){const e=st.days[k];if(v==='all'||k>=sel)delete e.r;else e.r??=q.rate}q.rate=n;save(...allIds());draw()};
+let fv=['2','1','0'];const drawFill=()=>{$('fO').innerHTML=['평일','토요일','일요일·공휴일'].map((n,i)=>`<h3>${n}</h3><div class="seg">${BR.map(([b,t,c])=>`<button type="button" data-i="${i}" data-v="${b}" class="g${c}" aria-pressed="${fv[i]===b}">${t}</button>`).join('')}</div>`).join('');const d=fillDays();$('fB').textContent=d.length?d.length+'일 채우기':'빈 날이 없습니다'};
+const fillDays=()=>{const[y,m]=ym.split('-').map(Number),o=[];for(let i=1;i<=new Date(y,m,0).getDate();i++){const k=ym+'-'+pad(i),w=D(k).getDay();if(!st.days[k])o.push([k,+fv[w===0||HOL[k]?2:w===6?1:0]])}return o};
+$('fO').onclick=e=>{const b=e.target.dataset;if(b.v!=null){fv[b.i]=b.v;drawFill()}};
+$('fill').onclick=()=>{drawFill();$('fDlg').returnValue='';$('fDlg').showModal()};
+$('fDlg').onclose=()=>{const d=fillDays();if($('fDlg').returnValue!=='ok'||!d.length)return;snap();for(const[k,g]of d)st.days[k]={s:last().id,g};save('m-'+ym);draw()};
+let tx=null;$('cal').addEventListener('touchstart',e=>{tx=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});$('cal').addEventListener('touchend',e=>{if(!tx)return;const c=e.changedTouches[0],x=c.clientX-tx[0],y=c.clientY-tx[1];tx=null;if(Math.abs(x)>70&&Math.abs(y)<45)move(x<0?1:-1)},{passive:true});
 $('bkFile').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(st)],{type:'application/json'}));a.download='공수지킴이_백업_'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('bkMsg').textContent='백업 파일을 저장했습니다. 카톡 나에게 보내기로 보관해 두면 안전합니다'};
 $('bkPick').onclick=()=>$('bkF').click();$('bkF').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('bkIn').value=await f.text();e.target.value='';$('bkLoad').click()};
 let inst;addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;$('inst').hidden=false});$('instB').onclick=async()=>{if(!inst)return;inst.prompt();await inst.userChoice;inst=null;$('inst').hidden=true};
 if(/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone)$('iosTip').hidden=false;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('bkCopy').onclick=()=>copy(JSON.stringify(st),'bkMsg');
-$('bkLoad').onclick=()=>{try{const v=JSON.parse($('bkIn').value);if(!Array.isArray(v.sites)||!v.sites.length||typeof v.days!=='object'||!v.days)throw 0;v.sites=v.sites.map(x=>newSite(x));const old=allIds();st={slips:{},...v};sample=false;save(...new Set([...old,...allIds()]));$('bkIn').value='';$('bkMsg').textContent='불러왔습니다';draw()}catch(e){$('bkMsg').textContent='백업 글자가 아닙니다. 전체를 붙여넣어 주세요'}};
+$('bkLoad').onclick=()=>{try{const v=JSON.parse($('bkIn').value);if(!Array.isArray(v.sites)||!v.sites.length||typeof v.days!=='object'||!v.days)throw 0;v.sites=v.sites.map(x=>newSite(x));const old=allIds();st={slips:{},...v};sample=false;slipSite=owSite=seSite=null;save(...new Set([...old,...allIds()]));$('bkIn').value='';$('bkMsg').textContent='불러왔습니다';hist=[];location.hash='cal';draw()}catch(e){$('msg0').textContent=$('bkMsg').textContent='백업 파일이 아닙니다. 다시 골라 주세요'}};
 const V=['cal','slip','owed','sev','set'];
 function draw(){if(!st.sites.length)return;const h=location.hash.slice(1),v=V.includes(h)?h:'cal';V.forEach(x=>$('v-'+x).hidden=x!==v);document.body.dataset.v=v;$('pad').hidden=sample||v!=='cal';document.querySelectorAll('#tabs a').forEach(a=>a.hash.slice(1)===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));drawTop();({cal:drawCal,slip:()=>drawSlip(1),owed:drawOwed,sev:drawSev,set:drawSet})[v]()}
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){clearTimeout(tm);flush();return}if(!dbc||sample||dirty.size||busy||$('dlg').open)return;try{const q=await dbc.get();if(dirty.size||busy||!q.docs.length||q.metadata?.fromCache)return;const n={sites:st.sites,cur:st.cur,days:{},slips:{}};q.docs.forEach(x=>{const v=structuredClone(x.data());if(x.id==='set'){n.sites=v.sites||n.sites;n.cur=v.cur}else if(x.id==='slips')n.slips=v.slips||{};else Object.assign(n.days,v.days)});if(JSON.stringify(n.days)!==JSON.stringify(st.days)||JSON.stringify(n.sites)!==JSON.stringify(st.sites)){st=n;hist=[];local();draw()}}catch(e){}});
