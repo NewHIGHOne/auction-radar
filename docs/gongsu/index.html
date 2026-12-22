@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>공수 지킴이</title>
 <meta name="description" content="날짜만 누르면 월급, 못 받은 수당, 퇴직금까지 계산하는 현장 노동자용 공수 달력">
-<meta name="theme-color" content="#dcf216"><meta name="color-scheme" content="light"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#ffffff"><meta name="color-scheme" content="light"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta property="og:title" content="공수 지킴이 — 내 공수, 내가 지킨다"><meta property="og:description" content="날짜만 누르면 월급, 못 받은 수당, 퇴직금까지 계산합니다"><meta property="og:image" content="https://newhighone.github.io/auction-radar/gongsu/banner.jpg"><meta property="og:url" content="https://newhighone.github.io/auction-radar/gongsu/"><meta property="og:type" content="website">
 <style>
 @font-face{font-family:'Do Hyeon';font-weight:400;font-display:swap;src:url(dh-ko.woff2) format('woff2');unicode-range:U+1100-11FF,U+3000-D7FF}
@@ -14,7 +14,7 @@
 @font-face{font-family:'IBM Plex Sans KR';font-weight:700;font-display:swap;src:url(px-la-700.woff2) format('woff2');unicode-range:U+0-FF,U+2000-206F}
 :root{color-scheme:only light;--bg:#fff;--ink:#15181a;--sub:#565d61;--line:#dfe3e1;--vest:#dcf216;--on:#15181a;--red:#d5310c;--soft:#f3f6f1;--c0:#0b7f63;--c1:#2463eb;--c2:#ffb31a;--c3:#d93a1f}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;padding-bottom:84px}body[data-v=cal] #v-cal{padding-top:10px}body[data-v=cal]{padding-bottom:292px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;padding-bottom:84px}body[data-v=cal] #v-cal{padding-top:0}body[data-v=cal]{padding-bottom:var(--low,230px)}
 h1,h2,.big{font-family:"Do Hyeon","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
 h2{font-size:27px;margin-bottom:6px}p{margin:0 0 12px}.sub{color:var(--sub);font-size:14px}
 .wrap{max-width:760px;margin:auto;padding:0 16px}
@@ -31,33 +31,32 @@ label{display:block;font-size:14px;font-weight:500}label>*{margin-top:4px;font-w
 </style></head><body>
 
 <style>
-header{background:var(--vest);color:var(--on)}header .wrap{padding-block:8px 12px}.hd{display:flex;align-items:center;gap:8px}.hd .nav{flex:1;padding-right:44px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-header h1{font-size:24px;display:flex;align-items:center;gap:9px}header h1 svg{width:44px;height:36px;flex:none}.nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.nav button{border:0;font-size:26px;width:48px;padding:0}.nav .big{font-size:25px}
-.sum{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-top:2px}.sum{flex-wrap:wrap}.sum>*{white-space:nowrap}.sum .big{font-size:clamp(28px,9vw,50px)}
-.sum span{white-space:pre;font-size:14px;line-height:1.35;font-weight:500;text-align:right}
+header{background:#fff;border-bottom:1px solid var(--line)}header .wrap{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-block:5px 6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.nav{display:flex;align-items:center;margin-left:-12px}.nav button{border:0;font-size:26px;width:38px;padding:0;line-height:1}.nav .big{font-size:20px;white-space:nowrap}
+.sum{text-align:right;white-space:nowrap;line-height:1.25}.sum .big{font-size:clamp(22px,6.6vw,30px);color:var(--c1)}.sum span{font-size:13px;color:var(--sub)}@media(max-width:345px){.sum span{font-size:12px}.nav .big{font-size:17px}.nav button{width:30px}}
 #note{background:var(--soft)}#note[hidden]{display:none}#note .wrap{padding:0 0 18px;max-width:760px}#note img{display:block;width:100%;height:clamp(190px,52vw,340px);object-fit:cover;object-position:78% 12%}#note div div{padding:16px 16px 0}#note h2{font-size:31px}#note button{width:100%;min-height:54px;font-size:18px}
 </style>
 <header><div class="wrap">
- <div class="hd"><h1><svg viewBox="112 240 800 560" aria-hidden="true"><path d="M189 668C182 430 330 285 512 285s330 145 323 383z" fill="#fff" stroke="#15181a" stroke-width="28"/><path d="M414 282c30-34 168-34 196 0" fill="none" stroke="#15181a" stroke-width="26"/><path d="M442 276c32-22 108-22 140 0v262l-70-50-70 50z" fill="#e5270c" stroke="#15181a" stroke-width="24" stroke-linejoin="round"/><rect x="136" y="669" width="752" height="102" rx="51" fill="#fff" stroke="#15181a" stroke-width="28"/></svg><span class="sr">공수 지킴이</span></h1><div class="nav"><button id="prev" aria-label="이전 달">‹</button><div class="big" id="ym"></div><button id="next" aria-label="다음 달">›</button></div></div>
+ <h1 class="sr">공수 지킴이</h1><div class="nav"><button id="prev" aria-label="이전 달">‹</button><div class="big" id="ym"></div><button id="next" aria-label="다음 달">›</button></div>
  <div class="sum"><div class="big" id="sumPay"></div><span id="sumG"></span></div>
 </div></header>
-<div id="note" hidden><div class="wrap"><img src="hero.jpg" alt="배관을 조이는 반도체 현장 배관공"><div><p class="big" style="font-size:20px;color:var(--c1)">공수 지킴이</p><h2>내 공수, 내가 지킨다</h2><p>날짜만 누르면 월급, 못 받은 수당, 퇴직금까지 계산합니다.</p><button class="main" id="begin">내 기록 시작</button><button id="pick0" style="margin-top:8px">백업 파일 불러오기</button><span class="sub" id="msg0" role="status"></span><p class="sub" style="margin:10px 0 0">아래 달력은 예시입니다. 사진은 AI로 만들었습니다.</p></div></div></div>
+<div id="note" hidden><div class="wrap"><img src="hero.jpg" alt="배관을 조이는 반도체 현장 배관공"><div><p class="big" style="font-size:21px;color:var(--c1);display:flex;align-items:center;gap:8px"><svg width=36 height=27 viewBox="112 240 800 560" aria-hidden="true"><path d="M189 668C182 430 330 285 512 285s330 145 323 383z" fill="#fff" stroke="#15181a" stroke-width="28"/><path d="M414 282c30-34 168-34 196 0" fill="none" stroke="#15181a" stroke-width="26"/><path d="M442 276c32-22 108-22 140 0v262l-70-50-70 50z" fill="#e5270c" stroke="#15181a" stroke-width="24" stroke-linejoin="round"/><rect x="136" y="669" width="752" height="102" rx="51" fill="#fff" stroke="#15181a" stroke-width="28"/></svg>공수 지킴이</p><h2>내 공수, 내가 지킨다</h2><p>날짜만 누르면 월급, 못 받은 수당, 퇴직금까지 계산합니다.</p><button class="main" id="begin">내 기록 시작</button><button id="pick0" style="margin-top:8px">백업 파일 불러오기</button><span class="sub" id="msg0" role="status"></span><p class="sub" style="margin:10px 0 0">아래 달력은 예시입니다. 사진은 AI로 만들었습니다.</p></div></div></div>
 
 <main class="wrap">
 <style>
-#cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:2px solid var(--ink);border-left:1px solid var(--line)}
+#cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:0;border-left:1px solid var(--line)}
 #cal>*{border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
-#cal i{font-style:normal;text-align:center;font-size:14px;padding:5px 0}
-#cal button{border-width:0 1px 1px 0;border-color:var(--line);border-style:solid;border-radius:0;min-height:66px;padding:3px 1px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px;line-height:1.2}
-#cal button b{font:400 20px "Do Hyeon",sans-serif;width:88%;padding:4px 0;border-radius:4px}
-#cal .hol,#cal .sun{color:var(--red)}#cal small{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;max-width:100%}
+#cal i{font-style:normal;text-align:center;font-size:13px;line-height:22px}
+#cal button{border-width:0 1px 1px 0;border-color:var(--line);border-style:solid;border-radius:0;height:var(--ch,64px);min-height:0;padding:1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(0px,calc((var(--ch,64px) - 48px)/6),3px);font-size:13px;line-height:14px;overflow:hidden}
+#cal button b{font:400 clamp(15px,calc(var(--ch,64px) - 30px),20px)/1 "Do Hyeon",sans-serif;width:90%;height:clamp(16px,calc((var(--ch,64px) - 31px)*.88),36px);display:grid;place-items:center;border-radius:5px;flex:none}
+#cal .hol,#cal .sun{color:var(--red)}#cal.low small{display:none}#cal small{flex:none;font-size:12px;line-height:13px;color:var(--sub);white-space:nowrap;overflow:hidden;max-width:100%}
 .g0{background:#d8f1ea;color:#075c47}.g1{background:var(--c1);color:#fff}.g2{background:var(--c2);color:#15181a}.g3{background:var(--c3);color:#fff}
 #cal u{text-decoration:none;font-size:8px;color:var(--c1);vertical-align:super;margin-left:1px}#cal .now>span{background:var(--ink);color:var(--bg);border-radius:9px;padding:0 6px}
 #cal [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink)}
-#pad{position:fixed;inset:auto 0 68px;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 18px #15181a1a;z-index:4}#pad .wrap{padding-block:8px 12px}#pad[hidden]{display:none}
-#pad .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}#pad .top button{border:0;background:#e4ecff;color:var(--c1);font-weight:700;border-radius:22px;padding:4px 14px;font-size:15px;white-space:nowrap}#padS{white-space:nowrap}.ex{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.ex button{min-height:40px;border:0;background:var(--soft);border-radius:10px;padding:4px;font-size:15px;font-weight:500}#brush small{display:block;font:500 13px "IBM Plex Sans KR",sans-serif;margin-top:2px}#padD{font-size:21px}
-#brush{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#brush button{border:0;border-radius:12px;min-height:58px;padding:4px;font:400 25px "Do Hyeon",sans-serif}#brush .g0{background:var(--c0);color:#fff}
+#pad{position:fixed;inset:auto 0 var(--tab,60px);background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 18px #15181a1a;z-index:4}#pad .wrap{padding-block:6px 7px}#pad[hidden]{display:none}
+#pad .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}#pad .top button{min-height:34px;border:0;background:#e4ecff;color:var(--c1);font-weight:700;border-radius:22px;padding:4px 14px;font-size:15px;white-space:nowrap}#padS{white-space:nowrap}.ex{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}.ex button{min-height:34px;border:0;background:var(--soft);border-radius:10px;padding:4px;font-size:15px;font-weight:500}#brush small{display:block;font:500 13px "IBM Plex Sans KR",sans-serif;margin-top:1px;line-height:1.1}#padD{font-size:21px}
+#brush{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#brush button{border:0;border-radius:12px;min-height:clamp(44px,7.4vh,58px);padding:2px;line-height:1.05;font:400 23px/1.05 "Do Hyeon",sans-serif}#brush .g0{background:var(--c0);color:#fff}
 </style>
 <section class="view" id="v-cal">
   <div id="cal"></div>
@@ -77,7 +76,7 @@ header h1{font-size:24px;display:flex;align-items:center;gap:9px}header h1 svg{w
 </section>
 
 <style>
-.owed{background:var(--vest);color:var(--on);margin:14px -16px;padding:18px 16px}.owed .big,.row b{overflow-wrap:anywhere}.row b{white-space:normal;text-align:right}.owed .big{font-size:clamp(38px,12vw,60px)}
+.owed{background:#eef3ff;color:var(--on);margin:14px -16px;padding:18px 16px}.owed .big,.row b{overflow-wrap:anywhere}.row b{white-space:normal;text-align:right}.owed .big{font-size:clamp(34px,10.5vw,56px);color:var(--c1)}
 details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;min-height:36px;display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:500}details p{margin:6px 0}ul.dates{margin:6px 0;padding:0;list-style:none;font-size:15px}ul.dates li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 </style>
 <section class="view" id="v-owed" hidden>
@@ -111,7 +110,7 @@ details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointe
 <style>
 dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 32px));padding:20px}dialog::backdrop{background:#000a}
 #tabs{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);z-index:5}#tabs div{max-width:760px;margin:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
-#tabs a{color:var(--sub);text-decoration:none;text-align:center;font-size:14px;padding:9px 0 12px;font-weight:500}#tabs svg{display:block;width:24px;height:24px;margin:0 auto 3px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#tabs a[aria-current]{color:var(--c1);font-weight:700}
+#tabs a{color:var(--sub);text-decoration:none;text-align:center;font-size:13px;line-height:1.3;padding:6px 0 7px;font-weight:500}#tabs svg{display:block;width:22px;height:22px;margin:0 auto 1px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#tabs a[aria-current]{color:var(--c1);font-weight:700}
 #dlg h3{font-size:16px;margin:16px 0 8px}.step{display:grid;grid-template-columns:58px 1fr 58px;gap:8px}.step button{border:0;border-radius:12px;background:#e4ecff;color:var(--c1);font-size:28px;padding:0;min-height:56px}.step input{text-align:center;font:400 28px "Do Hyeon",sans-serif;border-radius:12px}
 .huge{font:400 30px "Do Hyeon",sans-serif;min-height:60px;text-align:center}dialog h3{font-size:16px;margin:16px 0 8px}.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.seg button.g0,.seg button.g1,.seg button.g2,.seg button.g3{color:var(--ink);background:var(--soft)}.seg button{border:0;border-radius:10px;background:var(--soft);font:400 20px "Do Hyeon",sans-serif}.seg button[aria-pressed=true].g0{background:var(--c0);color:#fff}.seg button[aria-pressed=true].g1{background:var(--c1);color:#fff}.seg button[aria-pressed=true].g2{background:var(--c2)}.seg button[aria-pressed=true].g3{background:var(--c3);color:#fff}.foot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0 0}.foot .main{grid-column:1/-1;min-height:54px;font-size:18px}
 </style>
@@ -205,11 +204,10 @@ function drawCal(){const[y,m]=ym.split('-').map(Number),n=new Date(y,m,0).getDat
  for(let i=1;i<=n;i++){const k=ym+'-'+pad(i),e=st.days[k],w=(off+i-1)%7,s=e&&st.sites.find(q=>q.id===e.s);h+=`<button data-d="${k}" aria-pressed="${k===sel}" class="${HOL[k]?'hol':w?'':'sun'} ${k===t?'now':''}"><span>${i}${e&&(e.m||e.x||e.a)?'<u>●</u>':''}</span>${e?`<b class="g${e.g<=0?0:e.g<=1?1:e.g<2?2:3}">${e.g>0?e.g:'휴무'}</b><small>${e.g>0?man(wage(e,s||last())):esc(HOL[k]||'')}</small>`:HOL[k]?`<small>${HOL[k]}</small>`:''}</button>`}
  $('cal').innerHTML=h+'<span></span>'.repeat((7-(off+n)%7)%7);
  const ks=Object.keys(st.days).filter(k=>k.startsWith(ym)),xs=XN.map(([q,n])=>[n,ks.reduce((a,k)=>a+(st.days[k].x?.[q]||0),0)]).filter(x=>x[1]),al=ks.reduce((a,k)=>a+(st.days[k].a||0),0),ex=xs.reduce((a,x)=>a+x[1],0),tp=st.sites.reduce((a,s)=>a+total(st.days,s,ym+'-01',ym+'-31').p,0),R=[];
- if(ks.some(k=>k>t&&st.days[k].g>0))R.push(['오늘까지 번 돈',st.sites.reduce((a,s)=>a+total(st.days,s,ym+'-01',t<ym+'-31'?t:ym+'-31').p,0)]);
  if(al)R.push(['받은 일비',al]);xs.forEach(x=>R.push(x));if(ex)R.push(['쓴 돈 빼고',tp+al-ex]);
  $('mon').innerHTML=R.map(x=>`<div class="row"><span>${x[0]}</span><b>${won(x[1])}</b></div>`).join('')}
 function drawTop(){let g=0,p=0,n=0;for(const s of st.sites){const t=total(st.days,s,ym+'-01',ym+'-31');g+=t.g;p+=t.p;n+=t.n}
- $('ym').textContent=+ym.slice(0,4)+'년 '+ +ym.slice(5)+'월';$('sumPay').textContent=won(p);$('sumG').textContent=Math.round(g*100)/100+'공수\n'+n+'일 근무';$('note').hidden=!sample}
+ $('ym').textContent=+ym.slice(0,4)+'년 '+ +ym.slice(5)+'월';$('sumPay').textContent=won(p);const t=today(),f=ym===t.slice(0,7)&&Object.keys(st.days).some(k=>k>t&&k.startsWith(ym)&&st.days[k].g>0);$('sumG').textContent=Math.round(g*100)/100+'공수 · '+n+'일'+(f?' · 오늘까지 '+man(st.sites.reduce((a,s)=>a+total(st.days,s,ym+'-01',t).p,0)):'');$('note').hidden=!sample}
 const past=()=>{const t=today();return Object.fromEntries(Object.entries(st.days).filter(([k])=>k<=t))};let slipSite,slipYm,owSite,seSite;const site=id=>st.sites.find(s=>s.id===id)||last();
 function drawSlip(form){const s=site(slipSite);slipSite=s.id;if(!slipYm)slipYm=ym;const[a,b]=period(slipYm,s.sd),t=total(st.days,s,a,b),nt=net(t.p,s,+payday(b,s).slice(0,4)),z=st.slips[s.id+slipYm]||{};
  if(form){$('slipSite').innerHTML=opts(s.id);$('slipYm').value=slipYm;$('sG').value=z.g||'';$('sD').value=z.d||'';$('sN').value=z.n?z.n.toLocaleString():''}
@@ -261,7 +259,9 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch((
 $('bkCopy').onclick=()=>copy(JSON.stringify(st),'bkMsg');
 $('bkLoad').onclick=()=>{try{const v=JSON.parse($('bkIn').value);if(!Array.isArray(v.sites)||!v.sites.length||typeof v.days!=='object'||!v.days)throw 0;v.sites=v.sites.map(x=>newSite(x));const old=allIds();st={slips:{},...v};sample=false;slipSite=owSite=seSite=null;save(...new Set([...old,...allIds()]));$('bkIn').value='';$('bkMsg').textContent='불러왔습니다';hist=[];location.hash='cal';draw()}catch(e){$('msg0').textContent=$('bkMsg').textContent='백업 파일이 아닙니다. 다시 골라 주세요'}};
 const V=['cal','slip','owed','sev','set'];
-function draw(){if(!st.sites.length)return;const h=location.hash.slice(1),v=V.includes(h)?h:'cal';V.forEach(x=>$('v-'+x).hidden=x!==v);document.body.dataset.v=v;$('pad').hidden=sample||v!=='cal';document.querySelectorAll('#tabs a').forEach(a=>a.hash.slice(1)===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));drawTop();({cal:drawCal,slip:()=>drawSlip(1),owed:drawOwed,sev:drawSev,set:drawSet})[v]()}
+function fit(){if(document.querySelector('dialog[open]'))return;const R=document.documentElement.style,[y,m]=ym.split('-').map(Number),w=Math.ceil((new Date(y,m-1,1).getDay()+new Date(y,m,0).getDate())/7),tb=$('tabs').offsetHeight,p=$('pad').offsetHeight;R.setProperty('--tab',tb+'px');R.setProperty('--low',tb+p+4+'px');const c=sample?60:Math.max(36,Math.min(104,Math.floor((innerHeight-document.querySelector('header').offsetHeight-tb-p-26)/w)));R.setProperty('--ch',c+'px');$('cal').classList.toggle('low',c<44)}
+addEventListener('resize',fit);document.fonts?.ready.then(fit);
+function draw(){if(!st.sites.length)return;const h=location.hash.slice(1),v=V.includes(h)?h:'cal';V.forEach(x=>$('v-'+x).hidden=x!==v);document.body.dataset.v=v;$('pad').hidden=sample||v!=='cal';fit();document.querySelectorAll('#tabs a').forEach(a=>a.hash.slice(1)===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));drawTop();({cal:drawCal,slip:()=>drawSlip(1),owed:drawOwed,sev:drawSev,set:drawSet})[v]()}
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){clearTimeout(tm);flush();return}if(!dbc||sample||dirty.size||busy||$('dlg').open)return;try{const q=await dbc.get();if(dirty.size||busy||!q.docs.length||q.metadata?.fromCache)return;const n={sites:st.sites,cur:st.cur,days:{},slips:{}};q.docs.forEach(x=>{const v=structuredClone(x.data());if(x.id==='set'){n.sites=v.sites||n.sites;n.cur=v.cur}else if(x.id==='slips')n.slips=v.slips||{};else Object.assign(n.days,v.days)});if(JSON.stringify(n.days)!==JSON.stringify(st.days)||JSON.stringify(n.sites)!==JSON.stringify(st.sites)){st=n;hist=[];local();draw()}}catch(e){}});
 addEventListener('hashchange',()=>{draw();scrollTo(0,0)});
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({ym}));const go=d=>{if(d?.ym){ym=d.ym}$('sumPay').textContent='불러오는 중';load()};hot?.ready?hot.ready(go):go(hot?.data);
