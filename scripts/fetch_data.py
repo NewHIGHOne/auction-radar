@@ -37,6 +37,14 @@ BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 PYEONG = 3.3058
 
 
+RUN_START = time.time()
+RUN_BUDGET_MIN = CONFIG.get("runBudgetMin", 48)  # 이 시간이 지나면 권리분석을 멈추고 다음 날 이어서 함 (작업 제한 60분보다 짧게)
+
+
+def over_budget() -> bool:
+    return time.time() - RUN_START > RUN_BUDGET_MIN * 60
+
+
 def today() -> date:
     """한국 날짜 (GitHub 서버는 UTC라 새벽에 돌면 전날로 찍히는 문제 방지)"""
     return datetime.now(ZoneInfo("Asia/Seoul")).date()
@@ -949,6 +957,9 @@ def collect_rights(items: list[dict]) -> None:
             sess = CourtSession(); sess.warm()
         if sess.calls + 2 > RIGHTS_MAX_CALLS:
             break
+        if over_budget():
+            print(f"  시간 한도 {RUN_BUDGET_MIN}분 → 남은 권리분석은 다음 실행에서 이어서 합니다.")
+            break
         court_cd = it.get("boCd")
         if not court_cd:
             continue
@@ -982,6 +993,8 @@ def collect_rights(items: list[dict]) -> None:
         store[key(it)] = rec
         done += 1
         print(f"  {it['case']} {it['type']}: {rec['label']}")
+        if done % 10 == 0:  # 도중에 끊겨도 여기까지는 남도록
+            save_json("rights.json", {"updated": today().isoformat(), "items": store})
     keep = {key(it) for it in items}
     cut = (today() - timedelta(days=60)).isoformat()
     store = {k: v for k, v in store.items() if k in keep or (v.get("fetched") or "") >= cut}
@@ -1031,6 +1044,21 @@ def fetch_onbid(cltr_type: str, region_filter: bool) -> list[dict]:
 
 
 # ================================================================ 실행
+def update_court(geo_names: dict) -> list[dict] | None:
+    """지난번 시세로 법원경매 목록·낙찰 결과·종료 물건을 새로 받아 바로 저장. 못 받으면 None (이전 자료 유지)."""
+    saved = load_json(DATA_DIR / "trades.json", {})
+    RENT_DONG.update(saved.get("rentDongs", {}))
+    DAGAGU_DONG.update(saved.get("dagaguDongs", {}))
+    prev_all = load_json(DATA_DIR / "auction.json", {})
+    prev, prev_ended = prev_all.get("items", []), prev_all.get("ended", [])
+    auction = fetch_court(saved.get("complexes", []), geo_names)
+    if auction:
+        save_json("auction.json", {"updated": today().isoformat(), "items": auction, "ended": prev_ended})
+        _safe_sold(prev, auction)
+        _save_ended(prev, auction, prev_ended)
+    return auction
+
+
 def main() -> int:
     if not SERVICE_KEY:
         print("DATA_GO_KR_KEY 가 없습니다. GitHub Secrets 에 등록했는지 확인하세요.")
@@ -1039,19 +1067,18 @@ def main() -> int:
     GEO_CACHE.update(load_json(DATA_DIR / "geocache.json", {}))
     geo_names = {r["name"]: r["geoName"] for r in CONFIG["regions"]}
 
+    if os.environ.get("ONLY_IF_STALE") == "true" and load_json(DATA_DIR / "auction.json", {}).get("updated") == today().isoformat():
+        print("법원경매가 오늘 이미 갱신됨 → 건너뜀")
+        return 0
+
+    # 법원경매를 먼저 받아 저장 (공공데이터 서버가 느린 날에도 경매 목록은 매일 바뀌도록). 시세는 지난번 저장분으로 붙임
+    auction = update_court(geo_names)
     if os.environ.get("COURT_ONLY") == "true":  # 법원경매만 빠르게 점검
-        saved = load_json(DATA_DIR / "trades.json", {})
-        RENT_DONG.update(saved.get("rentDongs", {}))
-        DAGAGU_DONG.update(saved.get("dagaguDongs", {}))
-        prev_all = load_json(DATA_DIR / "auction.json", {})
-        prev, prev_ended = prev_all.get("items", []), prev_all.get("ended", [])
-        auction = fetch_court(saved.get("complexes", []), geo_names)
         if auction:
-            save_json("auction.json", {"updated": today().isoformat(), "items": auction})
-            _safe_sold(prev, auction)
-            _save_ended(prev, auction, prev_ended)
             _safe_rights(auction)
         return 0
+    RENT_DONG.clear()
+    DAGAGU_DONG.clear()
 
     complexes, dongs, status = [], [], {}
     for kind, spec in RTMS.items():
@@ -1097,31 +1124,25 @@ def main() -> int:
         "status": status, "complexes": complexes, "dongs": dongs, "rentDongs": RENT_DONG, "dagaguDongs": DAGAGU_DONG,
     })
 
-    prev_all = load_json(DATA_DIR / "auction.json", {})
-    prev, prev_ended = prev_all.get("items", []), prev_all.get("ended", [])
-    auction = fetch_court(complexes, geo_names)
-    if auction:
-        save_json("auction.json", {"updated": today().isoformat(), "items": auction})
-        _safe_sold(prev, auction)
-        _save_ended(prev, auction, prev_ended)
-        _safe_rights(auction)
+    # 새로 받은 시세·전월세로 경매 목록을 다시 맞춤
+    old = load_json(DATA_DIR / "auction.json", {})
+    for it in old.get("items", []):
+        if it.get("type") == "기타" or "다가구" in it.get("usage", ""):
+            it["type"] = classify("", it.get("usage", ""))
+        match_market(it, complexes)
+    if old.get("items"):
+        save_json("auction.json", old)
     elif not (DATA_DIR / "auction.json").exists():
         save_json("auction.json", {"updated": today().isoformat(), "items": [], "error": True})
-    else:
-        # 경매 목록은 이전 것을 쓰되, 새로 받은 시세·전월세로 다시 맞춰 봄 (빌라 시세 등이 새로 생긴 경우)
-        old = load_json(DATA_DIR / "auction.json", {})
-        for it in old.get("items", []):
-            if it.get("type") == "기타" or "다가구" in it.get("usage", ""):
-                it["type"] = classify("", it.get("usage", ""))
-            match_market(it, complexes)
-        if old.get("items"):
-            save_json("auction.json", old)
+    if not auction:
         print("법원경매: 이번에는 새 데이터를 못 받아 이전 목록에 새 시세만 다시 붙였습니다.")
 
     onbid = fetch_onbid("0001", True) + fetch_onbid("0002", False) + fetch_onbid("0003", False)
     save_json("onbid.json", {"updated": today().isoformat(), "items": onbid})
 
     (DATA_DIR / "geocache.json").write_text(json.dumps(GEO_CACHE, ensure_ascii=False), encoding="utf-8")
+    if auction:  # 오래 걸리는 권리분석은 맨 마지막 (시간이 모자라면 다음 날 이어서)
+        _safe_rights(auction)
     print("완료")
     return 0
 

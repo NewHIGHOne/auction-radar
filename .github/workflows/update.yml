@@ -4,6 +4,7 @@ on:
   schedule:
     - cron: "17 18 * * *"   # 매일 새벽 3시 17분 (한국 시간) 전체 업데이트
     - cron: "47 23 * * *"   # 매일 아침 8시 47분 법원경매만 한 번 더 (새벽에 막히는 경우 대비)
+    - cron: "47 8 * * *"    # 저녁 5시 47분, 오늘 경매 목록을 아직 못 받았을 때만 법원경매 다시 시도
   workflow_dispatch:         # 액션 탭에서 수동 실행 버튼
     inputs:
       court_only:
@@ -26,11 +27,15 @@ jobs:
       - name: 좌표 변환 도구 설치
         run: pip install pyproj
       - name: 데이터 수집
+        timeout-minutes: 55   # 작업 제한(60분)보다 먼저 끊어 아래 저장 단계가 꼭 돌게 함
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-          COURT_ONLY: ${{ inputs.court_only || github.event.schedule == '47 23 * * *' }}
+          COURT_ONLY: ${{ inputs.court_only || github.event.schedule == '47 23 * * *' || github.event.schedule == '47 8 * * *' }}
+          ONLY_IF_STALE: ${{ github.event.schedule == '47 8 * * *' }}
+          PYTHONUNBUFFERED: "1"
         run: python scripts/fetch_data.py
       - name: 변경 사항 저장
+        if: always()   # 수집이 도중에 끊겨도 거기까지 받은 자료는 저장
         run: |
           git config user.name "auction-radar-bot"
           git config user.email "actions@users.noreply.github.com"
