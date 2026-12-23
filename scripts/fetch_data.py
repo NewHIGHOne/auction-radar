@@ -45,6 +45,11 @@ def over_budget() -> bool:
     return time.time() - RUN_START > RUN_BUDGET_MIN * 60
 
 
+def data_tries() -> int:
+    """공공데이터포털이 접속을 자주 끊어 한 달치 거래가 통째로 빠지던 문제: 시간이 넉넉하면 4번, 30분이 지나면 2번 시도."""
+    return 4 if time.time() - RUN_START < 30 * 60 else 2
+
+
 def today() -> date:
     """한국 날짜 (GitHub 서버는 UTC라 새벽에 돌면 전날로 찍히는 문제 방지)"""
     return datetime.now(ZoneInfo("Asia/Seoul")).date()
@@ -127,7 +132,7 @@ def fetch_rent(kind: str, lawd_cd: str, ymd: str) -> list[dict]:
     while True:
         try:
             raw = http_get(RTMS_BASE + path, {"serviceKey": SERVICE_KEY, "LAWD_CD": lawd_cd, "DEAL_YMD": ymd,
-                                              "pageNo": page, "numOfRows": 1000}, tries=2)
+                                              "pageNo": page, "numOfRows": 1000}, tries=data_tries())
         except Exception as exc:
             if "403" in str(exc) or "401" in str(exc):
                 raise NotApproved(str(exc))
@@ -231,7 +236,7 @@ def _fetch_rtms(path, kind, lawd_cd, ymd, name_f, area_f, sub_f) -> list[dict]:
             raw = http_get(RTMS_BASE + path, {
                 "serviceKey": SERVICE_KEY, "LAWD_CD": lawd_cd, "DEAL_YMD": ymd,
                 "pageNo": page, "numOfRows": 1000,
-            }, tries=2)
+            }, tries=data_tries())
         except Exception as exc:
             if "403" in str(exc) or "401" in str(exc):
                 raise NotApproved(str(exc))
@@ -573,7 +578,8 @@ def build_auction_item(r: dict, region: str) -> dict:
     minimum = (to_int(r.get("notifyMinmaePrice1")) or to_int(r.get("minmaePrice"))) / 10000
     note = " ".join(str(r.get(k, "") or "") for k in ("mulBigo", "maejibun"))
     # "인수되는 권리 없음"처럼 부정 문장은 위험 신호에서 뺌
-    clauses = [c for c in re.split(r"[,.\n/;]", note) if not re.search(r"없음|없다|없는|해당\s*없", c)]
+    # ("알 수 없음"은 부정이 아니라 불확실, 괄호 안 "(공유자우선매수권 없음)"은 앞 글의 부정이 아니므로 그대로 위험으로 봄)
+    clauses = [c for c in re.split(r"[,.\n/;()]", note) if not re.search(r"(?<!알 수 )(?<!알수 )(?<!알 수)(?<!알수)(?:없음|없다|없는)|해당\s*없", c)]
     risks = [(n, w) for n, words, w in RISK_WORDS if any(x in c for c in clauses for x in words)]
     if "다가구" in (r.get("dspslUsgNm") or ""):
         risks.append(("원룸건물: 임차인 여러 명 — 대항력·보증금 인수 꼭 확인", 15))
@@ -608,9 +614,30 @@ def norm(s: str) -> str:
     return re.sub(r"[\s()（）\-·.]|아파트|APT|apt|단지|\d+차", "", s or "")
 
 
-def _median(vals):
-    vals = [v for v in vals if v]
-    return statistics.median(vals) if vals else None
+GENERIC_NAME = re.compile(r"^(?:제?\d+동|[가-하]동|[A-Za-z]동|\d+)$")  # "제1동"처럼 어느 건물에나 붙는 이름
+
+
+def _phase(s: str) -> set:
+    """단지 이름 속 차수·번호: '부영2'·'평택용이2차푸르지오' → {'2'} (없으면 빈 집합)."""
+    s = re.sub(r"[\s()（）]", "", s or "")
+    return set(re.findall(r"(\d+)차", s)) or set(re.findall(r"(\d+)(?:단지|차)?$", re.sub(r"아파트$", "", s)))
+
+
+def pick_complex(item: dict, same: list[dict]) -> dict | None:
+    """경매 물건과 같은 단지 고르기: ① 지번이 같은 건물(이름도 비슷하면 우선) ② 이름이 같은 단지 ③ 이름이 포함되는 단지.
+    차수가 다르거나(2차↔3차) '제1동' 같은 흔한 이름은 같은 단지로 보지 않음."""
+    b = norm(item.get("building", ""))
+    named = []
+    if b and not GENERIC_NAME.match(b):
+        named = [c for c in same if norm(c["apt"]) and not GENERIC_NAME.match(norm(c["apt"]))
+                 and (norm(c["apt"]) in b or b in norm(c["apt"]))]
+    addr = " " + re.sub(r"[(),]", " ", item.get("address", "")) + " "
+    lot = [c for c in same if c.get("jibun") and f" {c['jibun']} " in addr]
+    if lot:
+        return next((c for c in lot if c in named), lot[0])
+    p = _phase(item.get("building", ""))
+    named = [c for c in named if not (p and _phase(c["apt"]) and p != _phase(c["apt"]))]
+    return next((c for c in named if norm(c["apt"]) == b), named[0] if named else None)
 
 
 def match_market(item: dict, complexes: list[dict]) -> None:
@@ -620,6 +647,8 @@ def match_market(item: dict, complexes: list[dict]) -> None:
     for k in ("market", "marketFrom", "profit", "roi", "roe", "jeonse", "wolDep", "wolRent", "rentFrom", "marketApprox", "roomDep", "roomRent", "roomFrom"):
         item.pop(k, None)
     item["market"] = None
+    if "지분 매각" in item.get("risks", []):  # 지분만 파는 물건에 집 전체 시세를 붙이면 수익률이 터무니없이 크게 나옴
+        return
     if item["type"] == "다가구":
         rd = RENT_DONG.get("|".join(("단독다가구", item["region"], item["dong"], "원룸")))
         if rd and rd["wn"] >= 2:
@@ -651,11 +680,7 @@ def match_market(item: dict, complexes: list[dict]) -> None:
     if not kind or not item["minPrice"]:
         return
     same = [c for c in complexes if c["type"] == kind and c["region"] == item["region"] and c["dong"] == item["dong"]]
-    b = norm(item["building"])
-    best = next((c for c in same if norm(c["apt"]) and b and (norm(c["apt"]) in b or b in norm(c["apt"]))), None)
-    if not best:  # 건물 이름이 달라도 지번이 같으면 같은 건물
-        addr = " " + re.sub(r"[(),]", " ", item.get("address", "")) + " "
-        best = next((c for c in same if c.get("jibun") and f" {c['jibun']} " in addr), None)
+    best = pick_complex(item, same)
     area = item["area"]
     rent = None
     if best:
@@ -995,6 +1020,9 @@ def collect_rights(items: list[dict]) -> None:
         print(f"  {it['case']} {it['type']}: {rec['label']}")
         if done % 10 == 0:  # 도중에 끊겨도 여기까지는 남도록
             save_json("rights.json", {"updated": today().isoformat(), "items": store})
+    for it in items:  # 이미 분석한 물건도 목록 비고·임차인 날짜로 한 번 더 확인 (법원에 추가 접속 없음)
+        if key(it) in store:
+            court_rights.recheck(store[key(it)], it.get("note", ""))
     keep = {key(it) for it in items}
     cut = (today() - timedelta(days=60)).isoformat()
     store = {k: v for k, v in store.items() if k in keep or (v.get("fetched") or "") >= cut}
