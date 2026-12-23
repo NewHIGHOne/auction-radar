@@ -198,8 +198,9 @@ def analyze(c):
     if r14 is not None and r14 <= 30:
         sig.append("과매도"); score += 1
     if r14 is not None and r14 >= 75:
-        # 백테스트(코인 31개 일봉): RSI 75 이상은 꺾이기보다 추세가 이어진 경우가 많았음 → 감점 대신 가점
-        sig.append("강세 지속"); score += 1
+        # 백테스트: 코인 일봉에서만 추세가 이어진 경우가 많았음(30일 승률 56%) → 가점은 coins()에서 일봉에만.
+        # 코인 4시간봉(7일 승률 40%)·주식(47%)에선 효과 없어 점수 0
+        sig.append("강세 지속")
     if trend == "상승":
         score += 1
     # 골든존 + 오르면서 터진 거래량 + 지지 위 = 전략 조합 충족
@@ -355,6 +356,8 @@ def coins(old=None):
             try:
                 a = analyze(candles(b, tf))
                 if a:
+                    if tf == "1d" and "강세 지속" in a["signals"]:
+                        a["score"] += 1
                     row["tf"][tf] = a
             except Exception as e:  # noqa: BLE001
                 print(b, tf, "실패:", e)
@@ -582,7 +585,16 @@ def stocks():
 
 ALERT_SIGS = CFG.get("alertSignals", ["전략 조합", "골든존", "과매도"])
 ALERT_1D_ONLY = set(CFG.get("alert1dOnly", ["과매도"]))  # 4시간봉에서는 효과가 없던 신호
-BT = (CFG.get("backtest") or {}).get("items", {})
+def load_backtest():
+    """매주 자동 백테스트 결과(docs/data/backtest.json)가 있으면 그걸, 없으면 설정값을 씀."""
+    f = ROOT / "docs" / "data" / "backtest.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {"coins1d": CFG.get("backtest") or {}}
+
+
+BACKTEST = load_backtest()
 REGIME_OFF = {"전략 조합", "골든존"}  # BTC 하락장에서는 코인 알림을 보내지 않음
 ALERT_COOL_H = CFG.get("alertCooldownHours", 24)
 TF_NAME = {"1d": "일봉", "4h": "4시간봉"}
@@ -649,10 +661,13 @@ def stop_line(a, krw):
 
 
 def bt_line(sig, kind, tf):
-    b = BT.get(sig)
-    if not b or kind != "coins" or tf != "1d":
+    key = {("coins", "1d"): "coins1d", ("coins", "4h"): "coins4h", ("stocks", "1d"): "stocks1d"}.get((kind, tf))
+    tb = BACKTEST.get(key) or {}
+    b = (tb.get("items") or {}).get(sig)
+    if not b:
         return ""
-    return f"\n과거 검증(코인 일봉): 7일 승률 {b['w7']}% · 중간 수익 {b['m7']:+}%"
+    cols = tb.get("cols") or ["7일", "30일"]
+    return f"\n과거 검증: {cols[0]} 승률 {b['w7']}% · 중간 수익 {b['m7']:+}% (기준 {tb['base']['w7']}%)"
 
 
 TRACK_DAYS = 7
@@ -731,7 +746,7 @@ def main():
             old = {}
     data = {"updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
             "ntfyTopic": CFG.get("ntfyTopic", ""), "alertSignals": ALERT_SIGS,
-            "backtest": CFG.get("backtest")}
+            "backtest": BACKTEST}
     for key, fn in (("coins", lambda: coins(old)), ("stocks", stocks)):
         try:
             res = fn()
@@ -746,6 +761,10 @@ def main():
     except Exception as e:  # noqa: BLE001
         print("알림 계산 실패:", e)
         alerts = []
+        # 실패해도 쌓아 온 알림 기록은 지움 없이 넘김
+        for k in ("alertLog", "alerts", "alertTrack", "trackStats"):
+            if k in old and k not in data:
+                data[k] = old[k]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if not data["coins"]["items"] and not data["stocks"]["items"]:
