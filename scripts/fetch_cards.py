@@ -145,7 +145,7 @@ def back(hist, days):
     """days일 전(가장 가까운 과거) 값."""
     if not hist:
         return None
-    target = (date.today() - timedelta(days=days)).isoformat()
+    target = (datetime.now(KST).date() - timedelta(days=days)).isoformat()
     older = [v for d, v in hist if d <= target]
     return older[-1] if older else None
 

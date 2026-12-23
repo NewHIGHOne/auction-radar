@@ -138,6 +138,22 @@ def parse_survey(data: dict) -> dict:
     }
 
 
+NOTE_WARN = [("대지권 미등기", r"대지권\s*미등기"), ("토지별도등기", r"토지\s*별도\s*등기")]
+
+
+def recheck(rec: dict, note: str) -> dict:
+    """저장된 '깨끗함' 판정을 물건 비고와 임차인 전입일로 다시 확인 → 놓친 것이 있으면 '확인 필요'로 내림."""
+    if rec.get("verdict") != "clean":
+        return rec
+    warn = [f"비고에 '{n}'" for n, pat in NOTE_WARN if re.search(pat, note or "")]
+    if any(t.get("kind") == "임차인" and not t.get("movein") for t in rec.get("tenants") or []):
+        warn.append("임차인 전입일을 못 읽음 — 대항력 여부 확인")
+        rec["reasons"] = [r for r in rec.get("reasons", []) if not r.startswith("임차인 전입 ?")]
+    if warn:
+        rec.update(verdict="check", label="⚠ 확인 필요", warn=(rec.get("warn") or []) + warn)
+    return rec
+
+
 def _special(text: str) -> list[str]:
     return [w for w in SPECIAL_WORDS if w in text]
 
@@ -179,7 +195,9 @@ def judge(detail: dict | None, survey: dict | None) -> dict:
         if s.get("tenantCount") == 0 and not renters:
             reasons.append("임차인 0명")
         for t in renters:
-            if sdate and t["movein"] and t["movein"] <= sdate:
+            if not t["movein"]:
+                warn.append("임차인 전입일을 못 읽음 — 대항력 여부 확인")
+            elif sdate and t["movein"] <= sdate:
                 bad.append(f"대항력 임차인 (전입 {t['movein']} ≤ 말소기준) 보증금 {t['deposit'] or '?'}만 인수 가능")
             else:
                 reasons.append(f"임차인 전입 {t['movein'] or '?'} — 말소기준보다 늦어 대항력 없음(배당으로 정리)")

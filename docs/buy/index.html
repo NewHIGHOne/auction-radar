@@ -219,7 +219,7 @@ $('#checkTable').innerHTML = `<table><tr><th>카테고리</th><th>판단</th></t
 const v = id => parseFloat($(id).value) || 0;
 const isDom = () => $('#mode').value === 'dom';
 const NOTE = {
-  ovs: '※ 간이과세 구매대행은 고객 결제액 전체가 아니라 남는 돈(대행 수수료)에만 부가세가 붙어 약 1.5%로 계산했습니다. 광고비·반품비는 넣지 않았으니 실제로는 더 적게 남습니다.',
+  ovs: '※ 간이과세 구매대행은 고객 결제액 전체가 아니라 남는 돈(대행 수수료)에만 부가세가 붙어 약 1.5%로 계산했습니다. 쿠팡은 수수료에 부가세 10%가 따로 붙어 그만큼 더 뺐습니다. 광고비·반품비는 넣지 않았으니 실제로는 더 적게 남습니다.',
   dom: '※ 국내 위탁: 손님이 주문하면 공급처에 1개 주문하고 받는 주소를 손님 주소로 적습니다(재고 없음). 판매 수수료에는 수수료 부가세 10%를 더했고, 간이과세 부가세는 판매가 1.5% − 공급가 0.5%로 넣었습니다(연 매출 4,800만 원 미만이면 납부 면제). 통과 기준: 건당 3,000원 이상 + 판매가의 15% 이상. 광고비·반품비는 넣지 않았습니다.',
 };
 function setMode(first) {
@@ -246,7 +246,7 @@ function computeDom() {
 }
 function compute() {
   if (isDom()) return computeDom();
-  const cny = v('#cny'), plat = v('#platPct') / 100, m = v('#target') / 100;
+  const cny = v('#cny'), plat = v('#platPct') / 100 * ($('#plat').value === '10.8' ? 1.1 : 1), m = v('#target') / 100;
   const goods = (v('#p') + v('#s')) * cny;
   const cost = goods * (1 + v('#fxfee') / 100) + v('#ship') + v('#agent');
   // 순이익 = P − 원가 − 판매수수료 − 간이 부가세(남는 돈 × 1.5%)

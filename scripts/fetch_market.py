@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import statistics
 import zipfile
 import sys
 import time
@@ -658,6 +659,16 @@ def bt_line(sig, kind, tf):
 TRACK_DAYS = 7
 
 
+def last_price(sym):
+    """목록에 없는 코인의 지금 가격 (못 받으면 None → 다음 실행에서 다시)."""
+    for fn in (bitget_candles, binance_candles):
+        try:
+            return fn(sym, "1d")[-1]["c"]
+        except Exception as e:  # noqa: BLE001
+            print(sym, "성적 확인용 가격 실패:", e)
+    return None
+
+
 def update_track(data, old, new, now):
     """보낸 알림의 7일 뒤 결과를 쌓아서 실제 승률을 계산 (데이터가 쌓일수록 믿을 만해짐)."""
     track = list(old.get("alertTrack") or [])
@@ -673,7 +684,11 @@ def update_track(data, old, new, now):
     for x in track:
         if x.get("r7") is not None:
             continue
-        if now - datetime.fromisoformat(x["at"]) >= timedelta(days=TRACK_DAYS):
+        due = now - datetime.fromisoformat(x["at"]) >= timedelta(days=TRACK_DAYS)
+        if due and x["kind"] == "coins" and (x["kind"], x["sym"]) not in px:
+            # 급락해 거래대금 상위 목록에서 빠진 코인도 성적에 넣음 (빼면 오른 것만 남아 승률이 부풀려짐)
+            px[(x["kind"], x["sym"])] = last_price(x["sym"])
+        if due:
             p = px.get((x["kind"], x["sym"]))
             if p and x.get("p0"):
                 x["p7"] = p
@@ -687,7 +702,7 @@ def update_track(data, old, new, now):
         s = stats.setdefault(x["sig"], [])
         s.append(x["r7"])
     data["trackStats"] = {k: {"n": len(v), "win": round(sum(1 for r in v if r > 0) / len(v) * 100),
-                              "med": sorted(v)[len(v) // 2]} for k, v in stats.items()}
+                              "med": round(statistics.median(v), 2)} for k, v in stats.items()}
 
 
 def push(alerts):
@@ -746,6 +761,10 @@ def main():
     except Exception as e:  # noqa: BLE001
         print("알림 계산 실패:", e)
         alerts = []
+        # 실패해도 쌓아 온 알림 기록은 지움 없이 넘김
+        for k in ("alertLog", "alerts", "alertTrack", "trackStats"):
+            if k in old and k not in data:
+                data[k] = old[k]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if not data["coins"]["items"] and not data["stocks"]["items"]:
