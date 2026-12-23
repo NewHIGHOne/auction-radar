@@ -99,6 +99,17 @@ fm.update_track(D, {"alertTrack": [row("UP", 8), row("GONE", 8), row("NEW", 1)]}
 assert asked == ["GONE"] and D["trackStats"]["골든존"] == {"n": 2, "win": 50, "med": -20.0}
 assert [x.get("r7") for x in D["alertTrack"]] == [10.0, -50.0, None]
 
+# ── 시장: 골든존·전략 조합은 표시만 하고 점수·알림에는 쓰지 않음 (2026-12-23 검증 결과)
+gz = [{"t": i, "o": 100 + i, "h": 101.5 + i, "l": 99.5 + i, "c": 101 + i, "v": 100} for i in range(60)]
+lo0, hi0 = 99.5, 160.5
+for k in range(6):
+    q = hi0 - (hi0 - lo0) * .55 * (k + 1) / 6
+    gz.append({"t": 60 + k, "o": q + 5, "h": q + 5.5, "l": q - .5, "c": q, "v": 100})
+g = fm.analyze(gz)
+other = {"프랙탈 돌파": 2, "저항 위": 1, "지지 이탈": -2, "과매도": 1, "강세 지속": 1, "매집 의심": 1}
+assert "골든존" in g["signals"] and g["score"] == sum(other.get(x, 0) for x in g["signals"]) + (g["trend"] == "상승")
+assert fm.ALERT_SIGS == ["과매도"]
+
 # ── 카드: 일본 원가·7일 전 값 (한국 날짜 기준)
 fees = {"jpShipKrw": 15000, "dutyPct": 8, "vatPct": 10}
 assert fc.landed_jp(6000, 8.2809, fees) == round((6000 * 8.2809 + 15000) * 1.08 * 1.1)
