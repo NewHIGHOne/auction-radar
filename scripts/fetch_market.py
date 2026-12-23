@@ -156,7 +156,7 @@ def analyze(c):
 
     sig, score = [], 0
     if up_swing and 0.5 <= retr <= 0.618:
-        sig.append("골든존"); score += 2
+        sig.append("골든존")  # 검증에서 기준선보다 나빠 점수 없음 (위치 참고용)
 
     # ── 거래량 + 방향: 거래량이 터진 봉이 오르며 터졌나, 내리며 터졌나 ──
     vdir = None
@@ -205,7 +205,7 @@ def analyze(c):
         score += 1
     # 골든존 + 오르면서 터진 거래량 + 지지 위 = 전략 조합 충족
     if "골든존" in sig and "매수 폭발" in sig and (sup is None or price >= sup):
-        sig.insert(0, "전략 조합"); score += 2
+        sig.insert(0, "전략 조합")  # 검증에서 기준선보다 나빠 점수 없음 (참고용)
 
     def chg(n):
         return (price / closes[-1 - n] - 1) * 100 if len(closes) > n and closes[-1 - n] else None
@@ -369,7 +369,7 @@ def coins(old=None):
 
 
 def btc_regime(items):
-    """BTC 일봉 종가가 200일 이동평균 위면 상승장. 하락장에서는 골든존·전략 조합 승률이 크게 낮아서(백테스트) 점수를 되돌리고 표시함."""
+    """BTC 일봉 종가가 200일 이동평균 위면 상승장. 하락장에서는 골든존·전략 조합 승률이 크게 낮아서(백테스트) 표시만 붙임."""
     btc = next((it for it in items if it["sym"] == "BTC"), None)
     a = btc and btc["tf"].get("1d")
     if not a or not a.get("ma200"):
@@ -379,7 +379,6 @@ def btc_regime(items):
         for it in items:
             for x in it["tf"].values():
                 if "골든존" in x["signals"] or "전략 조합" in x["signals"]:
-                    x["score"] -= 2 * (("골든존" in x["signals"]) + ("전략 조합" in x["signals"]))
                     x["signals"].append("BTC 하락장")
     return up
 
@@ -579,9 +578,9 @@ def stocks():
     return {"source": " · ".join(sorted(srcs)) or "-", "items": items}
 
 
-# ───────────── 알림 (골든존 등 새 신호 → 휴대폰 푸시) ─────────────
+# ───────────── 알림 (과매도 등 새 신호 → 휴대폰 푸시) ─────────────
 
-ALERT_SIGS = CFG.get("alertSignals", ["전략 조합", "골든존", "과매도"])
+ALERT_SIGS = CFG.get("alertSignals", ["과매도"])
 ALERT_1D_ONLY = set(CFG.get("alert1dOnly", ["과매도"]))  # 4시간봉에서는 효과가 없던 신호
 BT = (CFG.get("backtest") or {}).get("items", {})
 REGIME_OFF = {"전략 조합", "골든존"}  # BTC 하락장에서는 코인 알림을 보내지 않음
@@ -770,7 +769,7 @@ def main():
     if not data["coins"]["items"] and not data["stocks"]["items"]:
         sys.exit("데이터를 하나도 받지 못했습니다")
     if os.environ.get("TEST_PUSH") == "1":
-        push([{"name": "테스트", "sig": "알림 연결 확인", "text": "✅ 시장 레이더 알림이 잘 연결됐습니다.\n골든존·전략 조합·과매도가 새로 뜨면 이렇게 옵니다."}])
+        push([{"name": "테스트", "sig": "알림 연결 확인", "text": "✅ 시장 레이더 알림이 잘 연결됐습니다.\n과매도가 새로 뜨면 이렇게 옵니다."}])
     push(alerts)
 
 
