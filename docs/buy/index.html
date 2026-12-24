@@ -41,6 +41,7 @@
   .btn { display:inline-block; padding:11px 14px; border-radius:10px; border:0; background:var(--accent); color:#fff; font-size:14px; font-weight:700; margin-top:10px; }
   .btn.sub { background:#262a33; color:var(--text); }
   .lnk { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .src .acts td { border-top:0; padding-top:0; } .src .acts .lnk { margin:0 0 8px; } .src tr:not(.acts) td { border-bottom:0; } .lnk a.hot { background:var(--accent); color:#fff; }
   .lnk a { flex:1 1 30%; text-align:center; text-decoration:none; padding:10px 4px; border-radius:10px; background:#262a33; color:var(--text); font-size:12px; font-weight:600; }
   .news a { display:block; text-decoration:none; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:8px; }
   .news b { font-size:14px; display:block; margin-bottom:4px; }
@@ -120,7 +121,7 @@
     <div class="box">
       <h3>자동 추천 소싱 후보 <span class="muted" id="srcUpdated"></span></h3>
       <div id="srcList"></div>
-      <div class="note">네이버 쇼핑에서 그 검색어를 누른 횟수(사려는 사람)와 네이버 검색량이 최근 4주 동안 이전 8주보다 얼마나 늘었는지로 순서를 매겼습니다. 네이버가 2026년 7월에 쇼핑 가격 API를 없애서 국내 판매가는 [네이버 가격]을 눌러 직접 확인하세요. 판매가 1.5~6만원대가 마진 내기 좋습니다. KC·식약처 대상 품목(전기·어린이·식기·식품)은 처음부터 뺐습니다. [1688]을 눌러 비슷한 상품을 찾고 위안 가격을 [마진 계산]에 넣으세요.</div>
+      <div class="note">지난 일요일까지 4주를 그 전 8주와 비교한 순서입니다. <b>작년보다</b>도 같이 늘었으면 계절 영향만은 아니라는 뜻입니다. <b>자료 적음</b>은 한쪽 수치가 없어 덜 믿을 만합니다.<br>① [도매매]에서 비슷한 상품과 공급가를 찾습니다 (사업자 로그인 필요). ② [쿠팡]에서 경쟁 가격을 봅니다. ③ [마진 계산]에 넣습니다. 전기·어린이·식기·식품은 인증 문제가 많아 뺐습니다.</div>
     </div>
     <div class="box">
       <h3>저장한 상품 후보</h3>
@@ -330,16 +331,32 @@ function renderSourcing(d) {
   }
   $('#srcUpdated').textContent = '· ' + src.updated.slice(5, 16).replace('T', ' ');
   const arrow = v => v == null ? '-' : v >= 1.15 ? `<b class="gd">▲${Math.round((v - 1) * 100)}%</b>` : v <= 0.85 ? `<b class="bd">▼${Math.round((1 - v) * 100)}%</b>` : '보합';
-  $('#srcList').innerHTML = `<table><tr><th>검색어</th><th>쇼핑 클릭</th><th>검색량</th></tr>${src.items.slice(0, 40).map((x, i) => {
+  const Q = encodeURIComponent, up = src.items.filter(x => x.score >= 1.05).length;
+  const row = (x, i) => {
     const c = CATS[x.cat] || CATS[0];
-    return `<tr><td><b>${esc(x.ko)}</b> <span class="tag ${ST[c[1]][1]}">${ST[c[1]][0]}</span><div class="muted">${esc(x.zh)}</div>
-      <div class="lnk" style="margin-top:6px"><a target="_blank" href="${esc(x.s1688)}">1688</a><a target="_blank" href="${esc(x.taobao)}">타오바오</a><a target="_blank" href="https://search.shopping.naver.com/search/all?query=${encodeURIComponent(x.ko)}">네이버 가격</a><a href="#" onclick="srcToCalc(${i});return false">마진 계산</a></div></td>
-      <td>${arrow(x.click)}</td><td>${arrow(x.trend)}</td></tr>`;
-  }).join('')}</table>`;
+    return `<tr><td><b>${i + 1}. ${esc(x.ko)}</b> <span class="tag ${ST[c[1]][1]}">${ST[c[1]][0]}</span>${x.thin ? ' <span class="tag t-w">자료 적음</span>' : ''}</td>
+      <td>${arrow(x.click)}</td><td>${arrow(x.trend)}</td><td>${arrow(x.yoy)}</td></tr>
+      <tr class="acts"><td colspan="4"><div class="lnk">
+      <a target="_blank" href="https://domemedb.domeggook.com/index/item/supplyList.php?sf=subject&enc=utf8&fromOversea=0&mode=search&sw=${Q(x.ko)}">도매매</a><a target="_blank" href="https://www.coupang.com/np/search?q=${Q(x.ko)}">쿠팡</a><a target="_blank" href="https://search.shopping.naver.com/search/all?query=${Q(x.ko)}">네이버 가격</a>
+      <a target="_blank" href="${esc(x.s1688)}">1688 (중국 도매)</a><a href="#" onclick="srcToCalc(${i});return false">마진 계산</a><a href="#" class="hot" onclick="srcToShorts(${i});return false">쇼츠 소재로 쓰기</a></div></td></tr>`;
+  };
+  const draw = n => {
+    $('#srcList').innerHTML = `<div class="muted" style="margin-bottom:8px">${src.items.length}종 중 관심이 늘어난 상품 ${up}종</div><table class="src"><tr><th>상품</th><th>쇼핑 클릭</th><th>검색량</th><th>작년보다</th></tr>${src.items.slice(0, n).map(row).join('')}</table>`
+      + (n < src.items.length ? '<button class="btn sub" id="srcMore">더 보기</button>' : '');
+    if ($('#srcMore')) $('#srcMore').onclick = () => draw(n + 40);
+  };
+  draw(20);
+  window.srcToShorts = i => {
+    const x = src.items[i], pc = v => v == null ? '자료 없음' : (v >= 1 ? '+' : '') + Math.round((v - 1) * 100) + '%';
+    const t = `쇼핑 쇼츠 1편 만들어줘.\n상품 종류: ${x.ko}\n네이버 쇼핑 클릭(최근 4주): ${pc(x.click)}, 검색량: ${pc(x.trend)}, 작년보다: ${pc(x.yoy)}\n\n원하는 것: 20~30초 세로 영상, 첫 3초에 불편한 상황, 고르는 기준 3가지, 마지막에 댓글 질문. 한국어판과 영어판. 제목, 설명, 해시태그도. 효과를 과장하지 말고, 쿠팡 링크를 쓰면 광고 표시를 넣어줘.`;
+    (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => alert('복사했습니다. Claude 채팅에 붙여넣으면 쇼츠를 만들어 드립니다.')).catch(() => prompt('아래 내용을 복사하세요', t));
+  };
   window.srcToCalc = i => {
-    const x = src.items[i]; $('#cat').value = x.cat; $('#price').value = '';
+    const x = src.items[i];
+    if (!isDom()) { $('#mode').value = 'dom'; setMode(); }
+    $('#cat').value = x.cat; $('#price').value = ''; $('#name').value = x.ko; $('#sup').value = ''; $('#rival').value = '';
     $('#dName').value = x.ko; document.querySelector('[data-tab=calc]').click(); calc();
-    alert('[네이버 가격]에서 본 국내 판매가를 판매가 칸에, 1688에서 찾은 위안 가격을 상품 가격 칸에 넣으면 순이익이 나옵니다.');
+    alert('도매매에서 본 공급가와 택배비, 쿠팡 최저가를 넣으면 순이익이 나옵니다. 중국에서 들여올 상품이면 판매 방식을 해외 구매대행으로 바꾸세요.');
   };
 }
 // ---------- 상세 설명 ----------
