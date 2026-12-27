@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>2027 운빨 대결</title>
+<meta name="claude:search" content="생일을 넣으면 2027년 신년운세를 점수와 칭호로 보여 주고, 친구에게 도전장 링크를 보내 재물운, 일운, 사람운 세 판을 겨루는 재미용 웹페이지. 노란 부적 종이에 붉은색과 검은색 목판화풍 열두 띠 그림을 쓴다. 신년운세, 띠별 운세, 사주 테스트, 친구 대결 테스트.">
+<meta name="description" content="생일만 넣으면 2027년 내 운빨 점수가 나옵니다. 친구에게 도전장을 보내 세 판을 겨뤄 보세요.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://newhighone.github.io/auction-radar/tools/luck-2027/"><meta name="theme-color" content="#f6c21c">
+<meta property="og:type" content="website"><meta property="og:url" content="https://newhighone.github.io/auction-radar/tools/luck-2027/"><meta property="og:title" content="2027 운빨 대결"><meta property="og:description" content="생일만 넣으면 2027년 내 운빨 점수가 나옵니다. 친구에게 도전장을 보내 세 판을 겨뤄 보십시오."><meta property="og:image" content="https://newhighone.github.io/auction-radar/tools/luck-2027/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="ko_KR"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gothic+A1:wght@500;700;800&display=swap">
+<style>
+/* 부적 종이: 노랑 바탕, 주사 빨강, 먹. 밤낮 없이 같은 색 */
+:root{color-scheme:only light;--y:#f6c21c;--r:#c8261b;--k:#17120c;--w:#fffdf5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--y);color:var(--k);font:500 17px/1.6 'Gothic A1',system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+h1,h2,h3,.big{font-family:'Black Han Sans','Gothic A1',sans-serif;font-weight:400;line-height:1.08;margin:0}
+p{margin:0}.w{max-width:560px;margin:auto;padding:0 18px}[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.b{display:block;width:100%;min-height:60px;border:3px solid var(--k);background:var(--r);color:#fff;font:400 24px/1.1 'Black Han Sans','Gothic A1',sans-serif;padding:14px;border-radius:0}
+.b.o{background:var(--w);color:var(--k)}.b:active{translate:0 2px}
+:focus-visible{outline:4px solid var(--k);outline-offset:3px}
+.z{aspect-ratio:1;background:url(zodiac.webp) no-repeat;background-size:400% 300%}
+.fine{font-size:14px;line-height:1.5}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#home{padding:26px 0 40px}#home h1{font-size:clamp(58px,19vw,104px);letter-spacing:-.01em}
+#home h1 span{display:block}#home .lead{font-size:19px;font-weight:700;margin:12px 0 0}
+.duel{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:4px -10px 8px}.duel .big{font-size:40px;color:var(--r)}
+form{background:var(--w);border:3px solid var(--k);padding:18px}
+label{display:block;font-weight:800;margin:0 0 4px}label+input{margin-bottom:14px}
+input{width:100%;height:56px;border:2px solid var(--k);background:#fff;color:var(--k);font:700 20px 'Gothic A1',sans-serif;padding:0 14px;border-radius:0}
+#err{color:var(--r);font-weight:800;min-height:0}
+#call{background:var(--r);color:#fff;padding:20px 0 6px}#call .w{display:grid;grid-template-columns:112px 1fr;gap:14px;align-items:center}
+#call .z{border:3px solid var(--k);background-color:var(--y)}#call h2{font-size:29px}
+</style>
+<section id="call" hidden><div class="w"><div class="z" id="cz"></div><div><h2 id="ch"></h2><p id="cp" style="margin:6px 0 10px"></p></div></div></section>
+
+<main id="home"><div class="w">
+<h1><span>2027</span><span>운빨 대결</span></h1>
+<p class="lead">생일만 넣으면 내년 내 운빨 점수가 나옵니다. 친구랑 붙어 보십시오.</p>
+<div class="duel" aria-hidden="true"><div class="z" id="d1"></div><div class="big">VS</div><div class="z" id="d2"></div></div>
+<form id="f" novalidate>
+<label for="nm">별명</label><input id="nm" maxlength="8" autocomplete="off" placeholder="8글자까지">
+<label for="bd">생년월일 (양력 8자리)</label><input id="bd" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 19900521">
+<p id="err" role="alert"></p>
+<button class="b" id="go">내 운빨 보기</button>
+<p class="fine" style="margin-top:10px">생일은 이 휴대폰에서만 계산하고 어디에도 보내지 않습니다. 재미로 보는 운세입니다.</p>
+</form></div></main>
+
+<style>
+#res{padding:0 0 44px}.top{padding:22px 0 0;text-align:center}.top .z{width:min(74vw,330px);margin:0 auto -6px}
+.top h2{font-size:clamp(36px,11vw,54px)}.top .who{font-weight:800;font-size:18px}
+.sc{background:var(--k);color:var(--y);padding:12px 0 14px;text-align:center}.sc .big{font-size:clamp(72px,24vw,118px)}.sc p{font-weight:700}
+.bars{background:var(--k);color:var(--w);padding:4px 0 24px}.bar{display:grid;grid-template-columns:74px 1fr 48px;gap:10px;align-items:center;font-weight:800;margin-top:10px}
+.bar i{display:block;height:22px;background:#4b4030}.bar i b{display:block;height:100%;background:var(--y)}.bar span:last-child{text-align:right;font-size:20px}
+.txt{padding:28px 0 6px}.txt h3{font-size:27px;margin:0 0 8px}.txt h3+p{margin-bottom:24px}.txt b{font-weight:800}
+ol{margin:0 0 24px;padding:0;list-style:none;counter-reset:n}ol li{counter-increment:n;border-top:3px solid var(--k);padding:12px 0 12px 44px;position:relative;font-weight:700}ol li:last-child{border-bottom:3px solid var(--k)}
+ol li::before{content:counter(n);position:absolute;left:4px;top:9px;font:400 30px/1.1 'Black Han Sans','Gothic A1',sans-serif;color:var(--r)}
+.mon{display:grid;grid-template-columns:1fr 1fr;border:3px solid var(--k);margin-bottom:28px}.mon div{padding:12px 14px;background:var(--w)}.mon div+div{background:var(--r);color:#fff}.mon .big{font-size:40px}
+.send{background:var(--r);color:#fff;padding:28px 0 30px}.send h2{font-size:36px}.send p{margin:8px 0 16px;font-weight:700}.send .b{background:var(--y);color:var(--k)}.send .b+.b{margin-top:10px;background:var(--w)}
+#link{margin:12px 0 0;font-size:14px;user-select:all;background:rgba(0,0,0,.2);padding:10px}
+</style>
+<main id="res" hidden>
+<div id="match" hidden></div>
+<div class="top"><div class="w"><p class="who" id="who"></p><h2 id="ti"></h2><div class="z" id="rz" role="img"></div></div></div>
+<div class="sc"><p>2027년 운빨</p><div class="big" id="total"></div><p id="grade"></p></div>
+<div class="bars"><div class="w" id="bars"></div></div>
+<div class="txt"><div class="w">
+<h3>2027년은 이런 해</h3><p id="t1"></p>
+<h3>왜 그런가 하면</h3><p id="t2"></p>
+<h3>이렇게 하십시오</h3><ol id="t3"></ol>
+<div class="mon"><div><p>밀어붙일 달</p><p class="big" id="mg"></p></div><div><p>몸 사릴 달</p><p class="big" id="mb"></p></div></div>
+</div></div>
+<div class="send"><div class="w"><h2 id="sh">이 점수, 친구한테도 통할까?</h2><p id="sp"></p>
+<button class="b" id="share">도전장 보내기</button><button class="b" id="again">다른 사람 생일로 보기</button><p id="link" hidden></p></div></div>
+<div class="w"><p class="fine" style="padding-top:18px">띠와 태어난 날의 기운을 2027년 정미년과 견주어 점수를 매긴 재미용 운세입니다. 중요한 결정은 운세로 하지 마십시오. 띠 그림은 AI로 만들었습니다.</p><p style="margin-top:20px;font-weight:800"><a href="../calendar-2027/" style="color:inherit">2027년 달력 보기</a><br><a href="../wage-2027/" style="color:inherit">2027년 최저시급 계산기</a></p></div>
+</main>
+
+<style>
+#match{background:var(--w);border-bottom:3px solid var(--k);padding:22px 0 26px}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:end;text-align:center;font-weight:800}.vs .z{background-color:var(--y);border:3px solid var(--k);margin-bottom:6px}.vs .big{font-size:30px;padding-bottom:44px;color:var(--r)}
+.rd{display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;text-align:center;border-top:2px solid var(--k);padding:9px 0;font-weight:800}.rd .big{font-size:36px;opacity:.38}.rd .win{opacity:1;color:var(--r)}
+#match h2{text-align:center;font-size:clamp(40px,12vw,60px);margin:18px 0 6px;color:var(--r)}#match .sum{text-align:center;font-weight:800;font-size:19px}
+.rd,#match h2,#match .sum{animation:in .35s both}@keyframes in{from{opacity:0;translate:0 14px}}
+</style>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const Z=['쥐','소','호랑이','토끼','용','뱀','말','양','원숭이','닭','개','돼지'];
+const mod=(a,b)=>((a%b)+b)%b;
+/* 띠: 입춘(2월 4일)부터 새 띠 */
+const zodiac=(y,m,d)=>mod((m<2||m===2&&d<4?y-1:y)-4,12);
+/* 태어난 날의 간지 번호 0~59 (0=갑자) */
+const dayIdx=(y,m,d)=>{const a=Math.floor((14-m)/12),Y=y+4800-a,M=m+12*a-3;return mod(d+Math.floor((153*M+2)/5)+365*Y+Math.floor(Y/4)-Math.floor(Y/100)+Math.floor(Y/400)-32045+49,60)};
+/* 2027년 정미년(양의 해)과 내 띠의 사이: [점수, 전통 말, 쉬운 말] */
+const REL={6:[14,'육합','양과 말은 옛날부터 단짝으로 치는 사이라, 부탁하지 않은 도움이 먼저 옵니다'],3:[11,'삼합','양, 토끼, 돼지는 셋이 모이면 힘이 커지는 한 편이라, 여럿이 하는 일에서 덕을 봅니다'],11:[11,'삼합','양, 토끼, 돼지는 셋이 모이면 힘이 커지는 한 편이라, 여럿이 하는 일에서 덕을 봅니다'],5:[8,'방합','뱀과 양은 같은 여름 기운이라, 하던 일에 불이 잘 붙습니다'],7:[6,'본띠 해','내 띠가 주인공인 해라 눈에 잘 띕니다. 잘해도 못해도 크게 소문납니다'],1:[-9,'충','소와 양은 정면으로 마주 보는 자리라 이사, 이직, 이별 같은 큰 이동수가 생깁니다'],0:[-6,'원진','쥐와 양은 괜히 서로 거슬리는 사이라 작은 말이 크게 번집니다'],10:[-5,'형','개와 양은 고집끼리 부딪히는 자리라 규칙, 서류, 약속에서 발목이 잡힙니다']};
+const FLAT=[2,'평','양의 해와 부딪히지도 붙지도 않는 자리라, 남의 운이 아니라 내가 한 만큼 돌아옵니다'];
+/* 태어난 날 첫 글자(열 가지)로 보는 한 해: 칭호, 재물/일/사람 바탕점수, 풀이, 이유, 지시문 */
+const T=[
+['입이 근질근질한 폭로왕',62,58,70,'재주가 밖으로 튀어나오는 해입니다. 말 한마디로 판을 뒤집기도 하고, 말 한마디로 판을 깨기도 합니다.','상관(傷官)운, 즉 가진 재주를 겉으로 쏟아 내는 기운이 들어옵니다.',['하고 싶은 말은 하룻밤 재우고 하십시오.','재주로 돈 벌 기회가 오면 작게라도 바로 시작하십시오.','윗사람 흉은 단톡방에 절대 적지 마십시오.']],
+['먹을 복 터진 한량',74,60,78,'먹을 일, 놀 일, 웃을 일이 많은 해입니다. 힘을 뺄수록 일이 잘 풀립니다.','식신(食神)운, 즉 밥그릇이 커지는 기운이 들어옵니다.',['밥 사 준다는 자리는 웬만하면 나가십시오.','취미 하나를 돈 받는 일로 바꿔 보십시오.','늘어난 몸무게는 봄이 가기 전에 되돌리십시오.']],
+['지갑 열어 둔 의리왕',46,68,82,'사람은 넘치는데 돈이 같이 새는 해입니다. 의리가 자산이자 구멍입니다.','겁재(劫財)운, 즉 남과 내 몫을 나누게 되는 기운이 들어옵니다.',['돈은 빌려주지 말고, 밥으로 끝내십시오.','동업 이야기는 종이에 적고 시작하십시오.','승부욕은 일에만 쓰고 술자리에서는 접으십시오.']],
+['마이웨이 불도저',58,80,60,'눈치 안 보고 밀고 나가는 해입니다. 혼자 결정한 일이 의외로 맞아떨어집니다.','비견(比肩)운, 즉 내 편이자 경쟁자인 나와 똑같은 기운이 하나 더 들어옵니다.',['미뤄 둔 독립, 이직, 창업 가운데 하나만 고르십시오.','경쟁자를 미워하지 말고 방법을 훔쳐보십시오.','고집이 세졌다는 말을 두 번 들으면 멈추십시오.']],
+['어른들이 밀어주는 낙하산',66,78,74,'뒤에서 밀어주는 손이 있는 해입니다. 자격증, 계약서, 도장이 복을 부릅니다.','정인(正印)운, 즉 문서와 윗사람 덕이 들어오는 기운입니다.',['시험이나 자격증은 올해 안에 접수하십시오.','부모님이나 옛 상사에게 먼저 전화하십시오.','도장 찍기 전에 작은 글씨까지 읽으십시오.']],
+['촉으로 먹고사는 눈치 백단',64,70,54,'이상하게 느낌이 맞는 해입니다. 대신 생각이 많아 잠을 설칩니다.','편인(偏印)운, 즉 남다른 눈과 촉이 생기는 기운이 들어옵니다.',['느낌이 싸하면 그 거래는 하지 마십시오.','남이 안 하는 분야를 석 달만 파 보십시오.','고민은 밤 열한 시 이후에 하지 마십시오.']],
+['감투 쓰는 모범생',68,86,64,'이름 앞에 직함이 붙는 해입니다. 책임이 늘지만 대우도 같이 늡니다.','정관(正官)운, 즉 자리와 명예가 들어오는 기운입니다.',['맡으라는 자리는 조건을 묻고 받으십시오.','약속 시간은 무조건 십 분 먼저 나가십시오.','벌금, 세금, 과태료는 미루지 말고 바로 내십시오.']],
+['고생 끝에 별 다는 야생마',56,84,52,'상반기는 고되고 하반기에 별을 다는 해입니다. 버틴 사람이 다 가져갑니다.','편관(偏官)운, 즉 나를 몰아붙여 크게 키우는 기운이 들어옵니다.',['무리한 부탁은 두 번째부터 거절하십시오.','건강검진은 상반기에 받으십시오.','칠월까지만 버틴다는 마음으로 일정을 짜십시오.']],
+['차곡차곡 쌓는 알부자',88,72,66,'번 돈이 통장에 남는 해입니다. 화려하진 않아도 연말에 웃습니다.','정재(正財)운, 즉 꼬박꼬박 들어와 쌓이는 돈의 기운입니다.',['월급날 바로 떼어 저축하고 남은 돈으로 쓰십시오.','오래 쓸 물건은 올해 사십시오.','한 방을 노리는 권유는 그 자리에서 끊으십시오.']],
+['굴러온 돈 줍는 사냥꾼',90,62,76,'생각지 못한 데서 돈이 굴러오는 해입니다. 들어온 만큼 나갈 구멍도 큽니다.','편재(偏財)운, 즉 월급 말고 바깥에서 들어오는 돈의 기운입니다.',['들어온 공돈의 절반은 그날 다른 통장으로 옮기십시오.','안 쓰는 물건부터 팔아 장사 감각을 키우십시오.','친구가 권하는 투자는 웃으며 넘기십시오.']]];
+const HAP=[1,0,11,10,9,8,7,6,5,4,3,2],month=b=>{const m=mod(b,12);return m<2?m===0?12:1:m};
+const cl=v=>Math.max(31,Math.min(99,Math.round(v)));
+function read(y,m,d){const z=zodiac(y,m,d),n=dayIdx(y,m,d),g=n%10,b=n%12,r=REL[z]||FLAT,q=REL[b]||FLAT,t=T[g],s=r[0]*.7+q[0]*.5;
+ const e=[...(''+y+m+d)].reduce((a,c)=>a+ +c,0),w=[e*7%11-5,e*3%11-5,e*5%11-5],v=[1,2,3].map(i=>cl(t[i]+s+w[i-1]));
+ return{z,g,v,total:Math.round((v[0]+v[1]+v[2])/3),r,good:month(HAP[b]),bad:month(b+6)}}
+const pic=(e,z)=>{e.style.backgroundPosition=(z%4)*100/3+'% '+Math.floor(z/4)*50+'%'};
+const grade=t=>t>=82?'동네에서 소문날 운빨입니다':t>=74?'어디 가서 안 꿀리는 운빨입니다':t>=66?'하는 만큼 돌아오는 운빨입니다':t>=58?'머리를 써야 하는 운빨입니다':'몸으로 때우는 운빨입니다';
+const N=['재물운','일운','사람운'];
+const hex=s=>[...new TextEncoder().encode(s)].map(b=>b.toString(16).padStart(2,'0')).join(''),un=h=>new TextDecoder().decode(new Uint8Array((h.match(/../g)||[]).map(x=>parseInt(x,16))));
+/* 도전장: #v-이름-띠-재물-일-사람 (생일은 담지 않음) */
+const parse=()=>{const m=location.hash.match(/^#v-([0-9a-f]{2,64})-(\d{1,2})-(\d{2})-(\d{2})-(\d{2})$/);if(!m||+m[2]>11)return null;let n;try{n=un(m[1]).slice(0,8)}catch(e){return null}const v=[+m[3],+m[4],+m[5]];return v.some(x=>x<31)?null:{n,z:+m[2],v,total:Math.round((v[0]+v[1]+v[2])/3)}};
+let foe=parse(),me=null;
+function call(){$('call').hidden=!foe;if(!foe)return;pic($('cz'),foe.z);$('ch').textContent=foe.n+'님이 도전장을 보냈습니다';$('cp').textContent=Z[foe.z]+'띠, 2027년 운빨 '+foe.total+'점. 이길 수 있겠습니까?';$('go').textContent='도전 받기'}
+function match(){const M=$('match');M.hidden=!foe;if(!foe)return;let a=0,b=0;const rows=N.map((n,i)=>{const x=me.v[i],y=foe.v[i];x>y?a++:y>x&&b++;return`<div class="rd" style="animation-delay:${.3+i*.5}s"><span class="big ${x>=y?'win':''}">${x}</span><span>${n}</span><span class="big ${y>=x?'win':''}">${y}</span></div>`}).join('');
+ const win=a!==b?a>b:me.total>foe.total,draw=a===b&&me.total===foe.total,W=esc(win?me.n:foe.n);
+ M.innerHTML=`<div class="w"><div class="vs"><div><div class="z" id="m1"></div>${esc(me.n)}</div><div class="big">VS</div><div><div class="z" id="m2"></div>${esc(foe.n)}</div></div><div style="margin-top:12px;border-bottom:2px solid var(--k)">${rows}</div><h2 style="animation-delay:1.9s">${draw?'무승부':W+' '+(Math.abs(a-b)===3?'완승':'승리')}</h2><p class="sum" style="animation-delay:2.1s">${draw?'둘이 천생연분입니다. 커피는 반반 내십시오.':'진 사람이 커피 한 잔 사십시오.'}</p></div>`;
+ pic($('m1'),me.z);pic($('m2'),foe.z)}
+function show(){$('home').hidden=$('call').hidden=true;$('res').hidden=false;const t=T[me.g];
+ $('who').textContent=me.n+'님, '+Z[me.z]+'띠';$('ti').textContent=t[0];pic($('rz'),me.z);$('rz').setAttribute('aria-label',Z[me.z]+'띠 그림');
+ $('total').textContent=me.total+'점';$('grade').textContent=grade(me.total);
+ $('bars').innerHTML=N.map((n,i)=>`<div class="bar"><span>${n}</span><i><b style="width:${me.v[i]}%"></b></i><span>${me.v[i]}</span></div>`).join('');
+ $('t1').textContent=t[4];$('t2').textContent='태어난 날로 보면 '+t[5]+' 띠로 보면 양의 해와 '+me.r[1]+(me.r[1]==='평'?'(무난한 사이)':'')+'입니다. '+me.r[2]+'.'+([3,7,11].includes(me.z)?' 다만 올해는 삼재가 나가는 해(날삼재)이니, 상반기에는 큰일을 서두르지 마십시오.':'');
+ $('t3').innerHTML=t[6].map(x=>'<li>'+x+'</li>').join('');$('mg').textContent=me.good+'월';$('mb').textContent=me.bad+'월';
+ $('sh').textContent=foe?'이 결과, '+foe.n+'님도 알아야 합니다':'이 점수, 친구한테도 통할까?';$('sp').textContent=foe?'내 점수로 도전장을 돌려보내거나 다른 친구와 또 붙어 보십시오.':'링크를 받은 친구가 생일을 넣으면 재물, 일, 사람 세 판을 바로 겨룹니다.';
+ $('link').hidden=true;match();scrollTo(0,0)}
+$('bd').addEventListener('input',e=>{const v=e.target.value.replace(/\D/g,'').slice(0,8);if(e.target.value.replace(/\D/g,'')!==e.target.value)e.target.value=v});
+$('f').addEventListener('submit',e=>{e.preventDefault();const s=$('bd').value.replace(/\D/g,''),y=+s.slice(0,4),m=+s.slice(4,6),d=+s.slice(6),D=new Date(y,m-1,d);
+ if(s.length!==8||D.getMonth()!==m-1||D.getDate()!==d||y<1920||D>new Date()){$('err').textContent='생년월일을 숫자 8자리로 적어 주십시오. 예: 19900521';$('bd').focus();return}
+ $('err').textContent='';me={n:$('nm').value.trim().slice(0,8)||'익명 도전자',...read(y,m,d)};if(me.n.length>8)me.n=me.n.slice(0,8);show()});
+$('share').addEventListener('click',async()=>{const u=location.href.split('#')[0].split('?')[0]+'#v-'+hex(me.n)+'-'+me.z+'-'+me.v.join('-'),x=`[2027 운빨 대결] ${me.n}님 ${me.total}점, "${T[me.g][0]}". 이길 수 있으면 붙어 보십시오.`;
+ $('link').hidden=false;$('link').textContent=u;
+ try{if(navigator.share){await navigator.share({title:'2027 운빨 대결',text:x,url:u});return}}catch(e){if(e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(x+'\n'+u);$('share').textContent='복사됐습니다. 친구에게 붙여 넣기'}catch(e){$('share').textContent='아래 주소를 길게 눌러 복사'}});
+$('again').addEventListener('click',()=>{me=null;$('nm').value=$('bd').value='';$('share').textContent='도전장 보내기';$('res').hidden=true;$('home').hidden=false;call();scrollTo(0,0)});
+addEventListener('hashchange',()=>{const p=parse();if(p){foe=p;$('res').hidden=true;$('home').hidden=false;call();scrollTo(0,0)}});
+pic($('d1'),2);pic($('d2'),7);call();
+self.LUCK={zodiac,dayIdx,read,T,REL};
+}
+</script></body></html>
