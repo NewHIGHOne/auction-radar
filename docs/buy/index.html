@@ -119,6 +119,11 @@
 
   <section id="v-list" hidden>
     <div class="box">
+      <h3>중국 구매대행 자동 판정</h3>
+      <div id="scr"></div>
+      <div class="note">뜨는 정도, 부피, 시즌, 사이즈 반품을 하루 2번 자동으로 거릅니다. 1688 가격(위안)과 국내에서 실제 팔리는 가격을 넣으면 통과인지 바로 나옵니다. 통과 기준은 건당 3,000원 이상, 판매가의 15% 이상입니다. 무게는 상품 종류로 어림한 값이고 배송비는 배대지 요금 비교표(2026년 7월)를 썼습니다. 중국 안 배송비, 광고비, 반품비는 빠져 있습니다. 인증과 상표는 올리기 전에 따로 확인하세요.</div>
+    </div>
+    <div class="box">
       <h3>자동 추천 소싱 후보 <span class="muted" id="srcUpdated"></span></h3>
       <div id="srcList"></div>
       <div class="note">지난 일요일까지 4주를 그 전 8주와 비교한 순서입니다. <b>작년보다</b>도 같이 늘었으면 계절 영향만은 아니라는 뜻입니다. <b>자료 적음</b>은 한쪽 수치가 없어 덜 믿을 만합니다.<br>① [도매매]에서 비슷한 상품과 공급가를 찾습니다 (사업자 로그인 필요). ② [쿠팡]에서 경쟁 가격을 봅니다. ③ [마진 계산]에 넣습니다. 전기·어린이·식기·식품은 인증 문제가 많아 뺐습니다.</div>
@@ -359,6 +364,42 @@ function renderSourcing(d) {
     alert('도매매에서 본 공급가와 택배비, 쿠팡 최저가를 넣으면 순이익이 나옵니다. 중국에서 들여올 상품이면 판매 방식을 해외 구매대행으로 바꾸세요.');
   };
 }
+// ---------- 중국 구매대행 자동 판정 (계산식은 scripts/fetch_buy.py 의 floor_price 와 같음) ----------
+const AGENT = 1500;
+function floorPrice(yuan, ship) {
+  const base = (yuan * D.cny * 1.03 + ship + AGENT) * 0.985, plat = 0.108 * 1.1, vat = 0.015;
+  return Math.ceil(Math.max((base + 3000) / (1 - plat - vat), base / (1 - plat - vat - 0.15)) / 100) * 100;
+}
+function renderScreen(items, checks) {
+  let mine = {}; try { mine = JSON.parse(localStorage.getItem('buyScr') || '{}'); } catch (e) {}
+  const all = items.filter(x => x.scr), ok = all.filter(x => x.scr.ok), no = all.filter(x => !x.scr.ok && x.score >= 1.15);
+  if (!all.length) { $('#scr').innerHTML = '<div class="empty">다음 자동 업데이트 후 표시됩니다.</div>'; return; }
+  const val = x => ({ ...(checks[x.ko] || {}), ...(mine[x.ko] || {}) });
+  const verdict = x => {
+    const c = val(x); if (!(c.yuan > 0)) return ['', `상품값 20위안이면 ${won(floorPrice(20, x.scr.ship))} 이상, 40위안이면 ${won(floorPrice(40, x.scr.ship))} 이상에 팔려야 합니다`, 1];
+    const f = floorPrice(c.yuan, x.scr.ship);
+    if (!(c.krw > 0)) return ['', `최저 판매가 ${won(f)}. 국내 가격을 넣어 주세요`, 1];
+    return c.krw >= f ? [c.unsure && !(mine[x.ko]?.yuan > 0) ? '<span class="tag t-w">값 재확인</span>' : '<span class="tag t-ok">가격 통과</span>', `최저 판매가 ${won(f)}, 국내 가격이 ${won(c.krw - f)} 높음`, 0]
+                      : ['<span class="tag t-no">탈락</span>', `최저 판매가 ${won(f)}, 국내 가격이 ${won(f - c.krw)} 낮음`, 2];
+  };
+  const inp = 'type="number" inputmode="decimal" style="width:92px;padding:7px"';
+  const row = x => {
+    const c = val(x), [tag, text] = verdict(x), k = esc(x.ko), saved = checks[x.ko];
+    return `<div style="padding:11px 0;border-top:1px solid var(--line)"><b>${k}</b> <span id="vt-${k.replace(/ /g, '_')}">${tag}</span>
+      <div class="muted" id="vx-${k.replace(/ /g, '_')}">${text}</div>
+      ${saved ? `<div class="muted">${esc(saved.date.slice(5))} 확인: ${esc(saved.note)}</div>` : ''}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:7px"><input ${inp} data-k="${k}" data-f="yuan" aria-label="${k} 1688 가격(위안)" placeholder="위안" value="${c.yuan ?? ''}"><input ${inp} data-k="${k}" data-f="krw" aria-label="${k} 국내 가격(원)" placeholder="국내 원" value="${c.krw ?? ''}">
+      <span class="lnk" style="margin:0;display:flex;gap:6px;white-space:nowrap"><a target="_blank" href="${esc(x.s1688)}">1688</a><a target="_blank" href="https://search.danawa.com/dsearch.php?query=${encodeURIComponent(x.ko)}">다나와</a></span></div></div>`;
+  };
+  ok.sort((a, b) => verdict(a)[2] - verdict(b)[2]);
+  $('#scr').innerHTML = `<div class="muted" style="margin-bottom:8px">${all.length}종 가운데 자동으로 남은 것 ${ok.length}종</div>${ok.map(row).join('')}
+    <details style="margin-top:12px"><summary>뜨고 있지만 뺀 상품 ${no.length}종</summary>${no.map(x => `<div style="padding:7px 0"><b>${esc(x.ko)}</b><div class="muted">${esc(x.scr.why.join(', '))}</div></div>`).join('')}</details>`;
+  $('#scr').querySelectorAll('input').forEach(el => el.addEventListener('input', () => {
+    const k = el.dataset.k, x = ok.find(o => o.ko === k); (mine[k] ??= {})[el.dataset.f] = parseFloat(el.value) || 0;
+    try { localStorage.setItem('buyScr', JSON.stringify(mine)); } catch (e) {}
+    const r = verdict(x), id = k.replace(/ /g, '_'); document.getElementById('vt-' + id).innerHTML = r[0]; document.getElementById('vx-' + id).textContent = r[1];
+  }));
+}
 // ---------- 상세 설명 ----------
 window.makeDesc = () => {
   const n = $('#dName').value.trim() || '상품', feats = $('#dFeat').value.split(',').map(x => x.trim()).filter(Boolean);
@@ -386,6 +427,7 @@ fetch('../data/buy.json?t=' + Date.now()).then(r => r.json()).then(d => {
   D = d;
   $('#updated').textContent = `1위안=${d.cny}원 · 1달러=${d.usd}원 · 업데이트 ${d.updated.slice(5, 16).replace('T', ' ')}`;
   $('#cny').value = d.cny; calc(); renderSourcing(d);
+  fetch('../data/buy_checks.json?t=' + Date.now()).then(r => r.json()).catch(() => ({})).then(c => renderScreen(d.sourcing?.items || [], c));
   $('#news').innerHTML = (d.news || []).map(x => `<a target="_blank" href="${esc(x.url)}"><b>${esc(x.t)}</b><span class="muted">${esc(x.ts.slice(0, 16).replace('T', ' '))} · ${esc(x.d)} · ${esc(x.q)}</span></a>`).join('')
     || '<div class="empty">첫 자동 업데이트 후 구매대행·플랫폼 정책 뉴스가 여기 모입니다.</div>';
 }).catch(() => { $('#updated').textContent = '환율은 기본값(1위안=205원)으로 계산 중'; $('#news').innerHTML = '<div class="empty">첫 자동 업데이트 후 표시됩니다.</div>'; });
