@@ -14,6 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/fetch_youtube.py
+        env:
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
       - name: 저장
         run: |
           git config user.name "github-actions[bot]"
