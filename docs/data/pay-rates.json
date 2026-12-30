@@ -1,0 +1,9 @@
+{
+  "checked": "2026-12-31",
+  "source": "https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=20490",
+  "unit": "근로자 부담 요율 x 100000. ltc는 건강보험료에 곱함. npMin/npMax는 국민연금 기준소득월액 하한/상한(원)",
+  "years": {
+    "2026": {"np": 4750, "hi": 3595, "ltc": 13140, "ei": 900},
+    "2027": {"np": 5000, "hi": 3595, "ltc": 13900, "ei": 1000, "npMin": 410000, "npMax": 6590000}
+  }
+}
