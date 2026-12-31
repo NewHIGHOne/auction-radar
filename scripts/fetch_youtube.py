@@ -25,7 +25,7 @@ def get(c):
     t=urllib.request.urlopen(r,timeout=20).read().decode()
     if '<feed' in t: return parse(t)
   except Exception as e: print(c,e)
-def collect(ids,rounds=8,wait=20,get=None,sleep=time.sleep):
+def collect(ids,rounds=1,wait=20,get=None,sleep=time.sleep):
   """유튜브 공개 피드는 503을 자주 돌려준다. 못 받은 채널만 간격을 두고 다시 묻는다."""
   get=get or globals()['get'];new={i:None for i in ids}
   for k in range(1 if KEY else rounds):

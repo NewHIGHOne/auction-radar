@@ -11,10 +11,10 @@ def parse(t):
 if __name__=='__main__':
   now=datetime.now(timezone(timedelta(hours=9)));old=json.load(open(P)) if os.path.exists(P) else {'hist':{}}
   d=None
-  for k in range(4):
+  for k in range(1):
     if k: time.sleep(15)
     try:
-      r=urllib.request.urlopen(urllib.request.Request(U,headers={'User-Agent':UA,'Accept':'text/html','Accept-Language':'ko-KR'}),timeout=25);t=r.read().decode();print(r.url,len(t),'box-visit' in t);d=parse(t);break
+      r=urllib.request.urlopen(urllib.request.Request(U,headers={'User-Agent':UA,'Accept':'text/html','Accept-Language':'ko-KR'}),timeout=25);t=r.read().decode();print(r.url,len(t),'box-visit' in t);i=t.find('box-visit');print(repr(t[i-60:i+500]));d=parse(t);break
     except Exception as e: print('다시',type(e).__name__,getattr(e,'code',''),getattr(e,'reason',''))
   if not d: print('::warning::블로그 방문자 수를 읽지 못함. 옛 숫자를 그대로 둔다');raise SystemExit(0)
   h=old['hist'];h[now.strftime('%F')]=d['total'];d['hist']=dict(sorted(h.items())[-60:]);d['at']=now.isoformat(timespec='minutes');print(d['total'],d['today'])
