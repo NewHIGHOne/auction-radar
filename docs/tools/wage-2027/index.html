@@ -45,4 +45,4 @@ const chk=()=>{const s=N($('s')),q=N($('q'));if(!s||!q){$('ok').textContent='월
 $('f').addEventListener('input',e=>{if(e.target.id==='h')comma(e.target);go()});$('s').addEventListener('input',e=>{comma(e.target);chk()});$('q').addEventListener('input',chk);go();
 // 요율은 docs/data/pay-rates.json 한 곳에서 고칩니다. 못 읽으면 위의 값을 씁니다
 const okR=(r,k)=>k.every(x=>Number.isInteger(r?.[x])&&r[x]>0&&r[x]<20000);fetch('../../data/pay-rates.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{const z=j.years['2027'];if(!okR(z,['np','hi','ltc','ei'])||!(z.npMin>0&&z.npMax>z.npMin))return;R=z;const f=x=>+(x/1000).toFixed(3)+'%',g=x=>(x/1000).toFixed(2)+'%';$('r1').textContent='국민연금 '+f(z.np);$('r2').textContent='건강보험 '+f(z.hi);$('r3').textContent='장기요양보험 (건강보험료의 '+g(z.ltc)+')';$('r4').textContent='고용보험 '+(z.ei/1000).toFixed(z.ei%100?2:1)+'%';const d=(d=>/^\d{4}-\d\d-\d\d$/.test(d)?d.slice(0,4)+'년 '+ +d.slice(5,7)+'월 '+ +d.slice(8)+'일':'')(j.checked);if(d)$('ck').textContent=d;go()}).catch(()=>{})}
-</script></body></html>
+</script><script src="../hit.js" defer></script></body></html>
