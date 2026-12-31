@@ -77,7 +77,7 @@ footer{margin-top:40px;padding:24px 0 calc(40px + env(safe-area-inset-bottom));b
 <fieldset style="margin-top:10px"><legend>달력</legend><div class="seg"><label><input type="radio" name="c" value="s" checked><span>양력</span></label><label><input type="radio" name="c" value="l"><span>음력</span></label><label><input type="radio" name="c" value="y"><span>음력 윤달</span></label></div></fieldset>
 <div class="row"><fieldset><legend>성별</legend><div class="seg"><label><input type="radio" name="g" value="f" checked><span>여성</span></label><label><input type="radio" name="g" value="m"><span>남성</span></label></div></fieldset>
 <div><label for="tm">태어난 시간</label><input type="time" id="tm" style="height:50px;font-size:18px" aria-describedby="tn"></div></div><p class="echo" id="tn">시간을 모르면 비워 두어도 됩니다.</p>
-<button class="go">내 2027년 보기</button><p class="priv">적은 내용은 이 기기 안에서만 계산하고 어디에도 보내지 않습니다.</p></div></form>
+<button class="go">내 2027년 보기</button><p class="priv">적은 내용은 이 기기 안에서만 계산하고 어디에도 보내지 않습니다. 페이지가 열린 횟수만 셉니다.</p></div></form>
 </div>
 <div id="res" hidden></div>
 <div class="w">
@@ -311,4 +311,4 @@ $('f').addEventListener('submit',e=>{e.preventDefault();const D=echo();if(D.e){$
 try{const v=JSON.parse(localStorage.getItem(K));if(v){$('bd').value=v.b;$('tm').value=v.t||'';document.querySelector(`input[name=c][value=${v.c}]`).checked=true;document.querySelector(`input[name=g][value=${v.g}]`).checked=true;echo()}}catch(e){}
 self.SAJU={make,months,TY,power,lunToSol};
 
-}</script></body></html>
+}</script><script src="../hit.js" defer></script></body></html>

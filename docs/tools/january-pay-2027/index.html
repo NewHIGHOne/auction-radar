@@ -61,4 +61,4 @@ $('e').addEventListener('change',go);document.querySelectorAll('.ch button').for
 $('s').onclick=async()=>{const t='2027년 1월부터 내 월급에서 매달 '+w(last)+'원이 더 빠집니다. 너도 확인해 봐',u=location.origin+location.pathname;try{if(navigator.share)await navigator.share({title:document.title,text:t,url:u});else{await navigator.clipboard.writeText(t+' '+u);$('s').textContent='복사했습니다. 붙여 넣으십시오'}}catch(e){}};go();
 // 요율은 docs/data/pay-rates.json 한 곳에서 고칩니다. 못 읽으면 위의 값을 씁니다
 const okR=(r,k)=>k.every(x=>Number.isInteger(r?.[x])&&r[x]>0&&r[x]<20000);fetch('../../data/pay-rates.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{const a=j.years['2026'],z=j.years['2027'],k=['np','hi','ltc','ei'];if(!okR(a,k)||!okR(z,k)||!(z.npMin>0&&z.npMax>z.npMin))return;A=a;Z=z;const d=(d=>/^\d{4}-\d\d-\d\d$/.test(d)?d.slice(0,4)+'년 '+ +d.slice(5,7)+'월 '+ +d.slice(8)+'일':'')(j.checked);if(d)$('ck').textContent=d;go()}).catch(()=>{});
-</script></body></html>
+</script><script src="../hit.js" defer></script></body></html>

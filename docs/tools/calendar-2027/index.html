@@ -59,4 +59,4 @@ const n=new Date(),t0=new Date(n.getFullYear(),n.getMonth(),n.getDate());if(n.ge
 const nx=T.findIndex(e=>e.querySelector('i')&&e.classList.contains('s')&&new Date(2027,+e.dataset.d.slice(0,2)-1,+e.dataset.d.slice(3))>t0);
 if(nx>=0){const e=T[nx],k=Math.round((new Date(2027,+e.dataset.d.slice(0,2)-1,+e.dataset.d.slice(3))-t0)/864e5);$('next').textContent='다음 공휴일은 '+say(nx)+' '+e.querySelector('i').textContent+', '+k+'일 남았습니다.'}
 draw()}
-</script></body></html>
+</script><script src="../hit.js" defer></script></body></html>
